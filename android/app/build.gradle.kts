@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace = "xyz.arcanacompanion.idlearcobserver"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "xyz.arcanacompanion.idlearcobserver"

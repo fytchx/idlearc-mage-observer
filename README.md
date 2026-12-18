@@ -1,4 +1,4 @@
-# IdleArc Mage Observer (M0 + M1)
+# IdleArc Mage Observer (M0 + M1 + M2 engine)
 
 Personal-use, strictly passive, read-only Android WebView launcher around `https://idlearc.com/app/` with a lightweight Shadow-DOM Discovery overlay (`observer.js`) and zero-permission Downloads export.
 
@@ -25,4 +25,5 @@ Every push to `main` triggers `.github/workflows/build-apk.yml` (Node 22 + JDK 1
 ## Milestones completed in this scaffold
 - **M0:** AGP 9.2.1 Kotlin shell (`MainActivity`, `WebViewConfigurator`, `ObserverBridge`, `ExportManager`, `ExternalLinks`), CI YAML.
 - **M1:** Passive `net-tap.ts`, `sanitize.ts`, on-demand `semantics-reader.ts`, `IndexedDB` ring buffer (400 rows), `DiscoveryAdapter`, `S3LiveAdapter` stub, Shadow-DOM draggable pill + 5-tab portrait drawer.
-- **Next (M2):** Export `idlearc-discovery-*.json` from real Season 3 play, document endpoints in `docs/DISCOVERY-NOTES.md`, then implement `s3-live-adapter.ts`.
+- **M2 (engine):** Rule-driven `s3-live-adapter.ts` (ships with zero rules, wired into the net tap) and `scripts/discovery-report.mjs` to turn discovery exports into an endpoint inventory.
+- **M2 (still needs your data):** Export `idlearc-discovery-*.json` from real Season 3 play, run `node scripts/discovery-report.mjs idlearc-discovery-*.json`, paste the result into `docs/DISCOVERY-NOTES.md`, then add verified rules to `S3_RULES`.

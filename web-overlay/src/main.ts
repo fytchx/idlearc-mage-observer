@@ -1,4 +1,5 @@
 import { DiscoveryAdapter } from './adapters/discovery-adapter';
+import { S3LiveAdapter } from './adapters/s3-live-adapter';
 import { createDrawer } from './hud/drawer';
 import { createPill } from './hud/pill';
 import { createShadowHost } from './hud/shadow-host';
@@ -80,8 +81,10 @@ function boot(): void {
     });
   }
 
+  const s3Live = new S3LiveAdapter();
   const netTap = installNetTap((ev) => {
     discovery.ingest(ev);
+    s3Live.ingest(ev);
     void storage.appendRaw(ev);
   });
 

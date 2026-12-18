@@ -8,6 +8,7 @@ import android.view.View
 import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.WebView
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
@@ -72,6 +73,9 @@ class MainActivity : AppCompatActivity() {
         btnMonitor.setOnClickListener {
             evalUi("toggleMonitor") { pollObserverStatus() }
         }
+        findViewById<View>(R.id.btn_diffs).setOnClickListener {
+            showDiffsDialog()
+        }
         findViewById<View>(R.id.btn_export).setOnClickListener {
             evalUi("exportAndCopy") { pollObserverStatus() }
         }
@@ -117,6 +121,32 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showDiffsDialog() {
+        webView.evaluateJavascript(
+            "(function(){var u=window.__idlearcMageObserverUI;return u&&u.getSummaryReport?u.getSummaryReport():'';})()"
+        ) { raw ->
+            val text = if (raw.isNullOrBlank() || raw == "null") {
+                "Observer not ready yet."
+            } else {
+                runCatching { JSONObject("{\"v\":$raw}").getString("v") }.getOrDefault(raw)
+            }
+            val tv = TextView(this).apply {
+                this.text = text
+                setTextColor(Color.parseColor("#eeeaf6"))
+                setBackgroundColor(Color.parseColor("#0d0a18"))
+                textSize = 12f
+                setPadding(36, 28, 36, 28)
+                typeface = android.graphics.Typeface.MONOSPACE
+            }
+            val scroll = ScrollView(this).apply { addView(tv) }
+            AlertDialog.Builder(this)
+                .setTitle("Live 6-Axis Diffs & High-Water Marks")
+                .setView(scroll)
+                .setPositiveButton("Close", null)
+                .show()
+        }
+    }
+
     private fun pollObserverStatus() {
         webView.evaluateJavascript(
             "(function(){var u=window.__idlearcMageObserverUI;return u&&u.getState?JSON.stringify(u.getState()):'';})()"
@@ -135,12 +165,12 @@ class MainActivity : AppCompatActivity() {
                 val s = JSONObject(unquoted)
                 val monitoring = s.optBoolean("monitoring", false)
                 val events = s.optInt("events", 0)
-                val shapes = s.optInt("shapes", 0)
+                val diffs = s.optInt("diffs", 0)
                 val lastNote = s.optString("lastNote", "")
 
                 if (monitoring) {
                     statusDot.setBackgroundColor(Color.parseColor("#34d399"))
-                    statusText.text = "REC · $events ev · $shapes sh"
+                    statusText.text = "REC · $events ev" + if (diffs > 0) " · $diffs Δ" else ""
                     btnMonitor.text = "Stop"
                     btnMonitor.setBackgroundColor(Color.parseColor("#4a1d2a"))
                     btnMonitor.setTextColor(Color.parseColor("#fecaca"))
@@ -148,7 +178,7 @@ class MainActivity : AppCompatActivity() {
                     statusDot.setBackgroundColor(if (lastNote.startsWith("COPIED")) Color.parseColor("#34d399") else Color.parseColor("#6e6684"))
                     statusText.text = when {
                         lastNote.isNotBlank() -> lastNote
-                        events > 0 -> "READY · $events ev · $shapes sh"
+                        events > 0 -> "READY · $events ev"
                         else -> "IDLE"
                     }
                     btnMonitor.text = "Monitor"

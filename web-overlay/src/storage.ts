@@ -1,9 +1,11 @@
 import type { RawTelemetryEvent } from './adapters/adapter.interface';
+import type { HighWaterMarks, SnapshotDiff } from '../../engine/src/types';
 import { sanitize } from './sanitize';
 
 const DB_NAME = 'idlearc_observer_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const MAX_RAW_EVENTS = 400;
+const MAX_BUILD_DIFFS = 150;
 
 export interface StoredRawEvent {
   id?: number;
@@ -18,6 +20,8 @@ const STORES = [
   'raw_events',
   'rollups_1m',
   'builds',
+  'build_diffs',
+  'high_water_marks',
   'experiments',
   'calibration',
   'wiki_observations',
@@ -42,6 +46,12 @@ export class ObserverStorage {
         }
         if (!db.objectStoreNames.contains('builds')) {
           db.createObjectStore('builds', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('build_diffs')) {
+          db.createObjectStore('build_diffs', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('high_water_marks')) {
+          db.createObjectStore('high_water_marks', { keyPath: 'id' });
         }
         if (!db.objectStoreNames.contains('experiments')) {
           db.createObjectStore('experiments', { keyPath: 'id' });
@@ -108,6 +118,65 @@ export class ObserverStorage {
       });
     } catch {
       // Never break gameplay on storage failure.
+    }
+  }
+
+  async appendDiff(diff: SnapshotDiff): Promise<void> {
+    try {
+      const db = await this.open();
+      await new Promise<void>((resolve) => {
+        const tx = db.transaction('build_diffs', 'readwrite');
+        const store = tx.objectStore('build_diffs');
+        store.put(sanitize(diff));
+        const countReq = store.count();
+        countReq.onsuccess = () => {
+          if (countReq.result > MAX_BUILD_DIFFS) {
+            const toDelete = countReq.result - MAX_BUILD_DIFFS;
+            let removed = 0;
+            const curReq = store.openCursor();
+            curReq.onsuccess = () => {
+              const cur = curReq.result;
+              if (cur && removed < toDelete) {
+                cur.delete();
+                removed++;
+                cur.continue();
+              }
+            };
+          }
+        };
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+
+  async saveHighWaterMarks(marks: HighWaterMarks): Promise<void> {
+    try {
+      const db = await this.open();
+      await new Promise<void>((resolve) => {
+        const tx = db.transaction('high_water_marks', 'readwrite');
+        tx.objectStore('high_water_marks').put({ id: 'active', marks: sanitize(marks) });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+
+  async loadHighWaterMarks(): Promise<HighWaterMarks | null> {
+    try {
+      const db = await this.open();
+      return await new Promise<HighWaterMarks | null>((resolve) => {
+        const tx = db.transaction('high_water_marks', 'readonly');
+        const req = tx.objectStore('high_water_marks').get('active');
+        req.onsuccess = () => resolve((req.result?.marks as HighWaterMarks) || null);
+        req.onerror = () => resolve(null);
+      });
+    } catch {
+      return null;
     }
   }
 

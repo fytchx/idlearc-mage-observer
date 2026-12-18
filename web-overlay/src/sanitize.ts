@@ -1,3 +1,4 @@
+const ALLOWED_KEYS = new Set(['session_stats']);
 const SECRET_KEY_RE =
   /(token|auth|pass(word)?|secret|cookie|session|email|jwt|apikey|api_key|bearer|credential|uid|user_?id|device_?id|fcm)/i;
 const JWT_RE = /^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
@@ -45,7 +46,7 @@ export function sanitize(input: unknown, depth = 0, seen = new WeakSet<object>()
 
   const out: Record<string, unknown> = {};
   for (const [key, val] of Object.entries(input as Record<string, unknown>)) {
-    if (SECRET_KEY_RE.test(key)) {
+    if (!ALLOWED_KEYS.has(key.toLowerCase()) && SECRET_KEY_RE.test(key)) {
       out[key] = '[REDACTED]';
     } else {
       out[key] = sanitize(val, depth + 1, seen);

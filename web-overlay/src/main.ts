@@ -1,8 +1,14 @@
 import { DiscoveryAdapter } from './adapters/discovery-adapter';
 import { S3LiveAdapter } from './adapters/s3-live-adapter';
+import { diffSnapshots, emptyHighWaterMarks, updateHighWaterMarks } from '../../engine/src/diff';
+import { evaluateEmpiricalWindow } from '../../engine/src/empirical';
+import { rankForgeRoi } from '../../engine/src/forge-roi';
+import { scoreSnapshot } from '../../engine/src/formulas';
+import type { HighWaterMarks, SnapshotDiff } from '../../engine/src/types';
 import { installNetTap } from './net-tap';
 import { safeFilename, sanitize } from './sanitize';
 import { readScreenLabels } from './semantics-reader';
+import { ObserverStorage } from './storage';
 
 interface NativeBridge {
   postMessage(message: string): void;
@@ -13,11 +19,12 @@ interface ObserverUIControl {
   toggleMonitor(): void;
   exportAndCopy(): void;
   resetSession(): void;
+  getSummaryReport(): string;
   getState(): {
     monitoring: boolean;
     events: number;
-    endpoints: number;
     shapes: number;
+    diffs: number;
     lastNote: string;
   };
 }
@@ -56,10 +63,16 @@ function boot(): void {
   if (window.__idlearcMageObserverActive) return;
   window.__idlearcMageObserverActive = true;
 
+  const storage = new ObserverStorage();
   const discovery = new DiscoveryAdapter();
-  const s3Live = new S3LiveAdapter();
+  const recentDiffs: SnapshotDiff[] = [];
+  let highWaterMarks: HighWaterMarks = emptyHighWaterMarks();
   let startedAt: number | null = null;
   let lastNote = '';
+
+  void storage.loadHighWaterMarks().then((loaded) => {
+    if (loaded) highWaterMarks = loaded;
+  });
 
   const postNative = (payload: Record<string, unknown>): boolean => {
     if (window.IdleArcNative && typeof window.IdleArcNative.postMessage === 'function') {
@@ -88,6 +101,25 @@ function boot(): void {
     });
   }
 
+  const s3Live = new S3LiveAdapter({
+    onMutation(label, prev, next) {
+      const diff = diffSnapshots(prev, next, label);
+      recentDiffs.unshift(diff);
+      if (recentDiffs.length > 40) recentDiffs.pop();
+
+      const { marks, broken } = updateHighWaterMarks(highWaterMarks, next, diff.nextScore, label);
+      highWaterMarks = marks;
+      void storage.appendDiff(diff);
+      if (broken.length) void storage.saveHighWaterMarks(marks);
+
+      const toastText = broken.length
+        ? `${diff.toastLine} ★ PB: ${broken.join(',')}`
+        : diff.toastLine;
+      lastNote = toastText.slice(0, 40);
+      postNative({ type: 'TOAST', text: toastText });
+    },
+  });
+
   // Starts completely IDLE (paused=true). Zero events captured until user taps Monitor.
   const netTap = installNetTap(
     (ev) => {
@@ -98,8 +130,7 @@ function boot(): void {
   );
 
   const toggleMonitor = () => {
-    const currentlyPaused = netTap.isPaused();
-    if (currentlyPaused) {
+    if (netTap.isPaused()) {
       if (startedAt === null) startedAt = Date.now();
       netTap.setPaused(false);
       lastNote = '';
@@ -111,25 +142,30 @@ function boot(): void {
   };
 
   const exportAndCopy = () => {
-    // 1. Stop monitoring immediately
     netTap.setPaused(true);
     const stoppedAt = Date.now();
 
-    // 2. If Flutter semantics host is already active, include UI labels (zero overhead otherwise)
     const snap = readScreenLabels();
     const semanticsLabels = snap.hostFound ? snap.labels : [];
 
-    // 3. Build compact AI-ready Markdown+JSON handoff for clipboard
     const clipboardText = discovery.exportClipboardHandoff({
       startedAt,
       stoppedAt,
       semanticsLabels,
     });
 
-    // 4. Also prepare full redacted JSON backup for Download/IdleArcObserver/
     const ts = new Date(stoppedAt).toISOString().replace(/[:.]/g, '-');
     const filename = safeFilename(`idlearc-discovery-${ts}.json`);
-    const backupJson = JSON.stringify(sanitize(discovery.exportSnapshot()), null, 2);
+    const backupJson = JSON.stringify(
+      sanitize({
+        ...discovery.exportSnapshot(),
+        recentDiffs: recentDiffs.slice(0, 30),
+        highWaterMarks,
+        forgeRoi: rankForgeRoi(s3Live.forgeTracks).slice(0, 11),
+      }),
+      null,
+      2
+    );
 
     const sent = postNative({
       type: 'EXPORT_AND_COPY',
@@ -147,6 +183,74 @@ function boot(): void {
     }
   };
 
+  const getSummaryReport = (): string => {
+    const lines: string[] = [];
+    if (s3Live.snapshot) {
+      const score = scoreSnapshot(s3Live.snapshot);
+      lines.push('── CURRENT SCORE ──');
+      lines.push(`ST eDPS: ${Math.round(score.singleTargetEdps)}  |  5-Pack: ${Math.round(score.pack5Edps)}`);
+      lines.push(`eHP: ${Math.round(score.ehp)}  |  Pet Share: ${score.petEdpsSharePct.toFixed(1)}%`);
+      if (score.htk) {
+        lines.push(`HTK (${score.htk.monsterName}): ${score.htk.hitsToKill} hit(s)`);
+      }
+      if (s3Live.snapshot.sessionXpPerHour || s3Live.snapshot.sessionGoldPerHour) {
+        lines.push(
+          `Session: ${Math.round(s3Live.snapshot.sessionXpPerHour || 0)} XP/h · ${Math.round(s3Live.snapshot.sessionGoldPerHour || 0)} Gold/h`
+        );
+      }
+      if (s3Live.attackSamples.length > 0) {
+        const emp = evaluateEmpiricalWindow(score.singleTargetEdps, s3Live.attackSamples, s3Live.snapshot.attackSpeed);
+        lines.push(
+          `Empirical (${emp.sampleCount} hits): obs ${Math.round(emp.observedEdps)} (${emp.deltaPct >= 0 ? '+' : ''}${emp.deltaPct.toFixed(1)}%)${emp.flagged ? ' ⚠' : ''}`
+        );
+      }
+      if (score.warnings.length) {
+        lines.push('', '── WARNINGS ──');
+        for (const w of score.warnings) lines.push(`• ${w.message}`);
+      }
+    } else {
+      lines.push('No live build snapshot captured yet. Tap Monitor and play briefly.');
+    }
+
+    const roi = rankForgeRoi(s3Live.forgeTracks).slice(0, 4);
+    if (roi.length) {
+      lines.push('', '── TOP FORGE ROI ──');
+      for (const r of roi) {
+        lines.push(`• ${r.track} T${r.tier}+${r.level}: ~${r.expectedGoldCost}g (${r.expectedAttempts}x)${r.available ? '' : ' [locked]'}`);
+      }
+    }
+
+    lines.push('', '── HIGH-WATER MARKS ──');
+    const roles: Array<[keyof HighWaterMarks, string]> = [
+      ['singleTarget', 'ST'],
+      ['pack3', '3P'],
+      ['pack5', '5P'],
+      ['survivability', 'eHP'],
+      ['xpFarm', 'XP/h'],
+      ['goldFarm', 'Gold/h'],
+    ];
+    let anyMark = false;
+    for (const [k, label] of roles) {
+      const m = highWaterMarks[k];
+      if (m) {
+        anyMark = true;
+        lines.push(`• ${label}: ${Math.round(m.value)} (${m.label})`);
+      }
+    }
+    if (!anyMark) lines.push('None recorded yet.');
+
+    lines.push('', '── RECENT DIFFS ──');
+    if (recentDiffs.length) {
+      for (const d of recentDiffs.slice(0, 8)) {
+        lines.push(`• ${d.toastLine}`);
+      }
+    } else {
+      lines.push('No equip/pet/rune/forge/stance changes recorded yet.');
+    }
+
+    return lines.join('\n');
+  };
+
   const resetSession = () => {
     netTap.setPaused(true);
     discovery.reset();
@@ -160,11 +264,12 @@ function boot(): void {
     toggleMonitor,
     exportAndCopy,
     resetSession,
+    getSummaryReport,
     getState: () => ({
       monitoring: !netTap.isPaused(),
       events: discovery.totalEvents,
-      endpoints: discovery.getSummaries().length,
       shapes: discovery.getShapes().length,
+      diffs: recentDiffs.length,
       lastNote,
     }),
   };

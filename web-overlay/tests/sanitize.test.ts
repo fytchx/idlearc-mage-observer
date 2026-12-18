@@ -24,6 +24,26 @@ describe('sanitize', () => {
     expect(out.nested.damage).toBe(420);
   });
 
+  it('preserves session_stats while still redacting nested secrets inside it', () => {
+    const out = sanitize({
+      session_stats: {
+        xp_per_hour: 179580,
+        gold_per_hour: 1610,
+        kills: 42,
+        token: 'should-redact',
+        session_id: 'should-redact',
+        authorization: 'Bearer nope',
+      },
+    }) as Record<string, any>;
+
+    expect(out.session_stats.xp_per_hour).toBe(179580);
+    expect(out.session_stats.gold_per_hour).toBe(1610);
+    expect(out.session_stats.kills).toBe(42);
+    expect(out.session_stats.token).toBe('[REDACTED]');
+    expect(out.session_stats.session_id).toBe('[REDACTED]');
+    expect(out.session_stats.authorization).toBe('[REDACTED]');
+  });
+
   it('redacts inline JWTs and email addresses inside non-secret keys', () => {
     const fakeJwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.signature_part_here';
     const out = sanitize({

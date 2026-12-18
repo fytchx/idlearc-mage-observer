@@ -23,7 +23,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var bridge: ObserverBridge
     private lateinit var statusDot: View
     private lateinit var statusText: TextView
-    private lateinit var btnPause: TextView
+    private lateinit var btnMonitor: TextView
     private lateinit var btnScreen: TextView
 
     private val handler = Handler(Looper.getMainLooper())
@@ -46,10 +46,10 @@ class MainActivity : AppCompatActivity() {
         webView = findViewById(R.id.webview)
         statusDot = findViewById(R.id.status_dot)
         statusText = findViewById(R.id.status_text)
-        btnPause = findViewById(R.id.btn_pause)
+        btnMonitor = findViewById(R.id.btn_monitor)
         btnScreen = findViewById(R.id.btn_screen)
 
-        // Keep game strictly inside safe system-bar / cutout / IME bounds (fixes Android 15/16 overlap)
+        // Keep WebView strictly inside safe system-bar / cutout / IME bounds
         WindowCompat.setDecorFitsSystemWindows(window, true)
         WindowInsetsControllerCompat(window, root).apply {
             isAppearanceLightStatusBars = false
@@ -69,15 +69,11 @@ class MainActivity : AppCompatActivity() {
         bridge = ObserverBridge(this, webView)
         bridge.attach()
 
-        // Wire sleek low-spec native toolbar buttons
-        btnPause.setOnClickListener {
-            evalUi("togglePause") { pollObserverStatus() }
-        }
-        findViewById<View>(R.id.btn_labels).setOnClickListener {
-            evalUi("readLabels") { pollObserverStatus() }
+        btnMonitor.setOnClickListener {
+            evalUi("toggleMonitor") { pollObserverStatus() }
         }
         findViewById<View>(R.id.btn_export).setOnClickListener {
-            evalUi("exportDiscovery") { pollObserverStatus() }
+            evalUi("exportAndCopy") { pollObserverStatus() }
         }
         btnScreen.setOnClickListener {
             keepScreenOn = !keepScreenOn
@@ -91,23 +87,18 @@ class MainActivity : AppCompatActivity() {
                 btnScreen.setBackgroundColor(Color.parseColor("#1a142d"))
             }
         }
-        findViewById<View>(R.id.btn_drawer).setOnClickListener {
-            evalUi("toggleDrawer") { pollObserverStatus() }
+        findViewById<View>(R.id.btn_reset).setOnClickListener {
+            evalUi("resetSession") { pollObserverStatus() }
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                webView.evaluateJavascript(
-                    "(function(){return !!(window.__idlearcMageObserverBack && window.__idlearcMageObserverBack());})()"
-                ) { handled ->
-                    if (handled == "true") return@evaluateJavascript
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Exit IdleArc Observer?")
-                        .setMessage("Active session timers will pause when closed.")
-                        .setPositiveButton("Exit") { _, _ -> finish() }
-                        .setNegativeButton("Stay", null)
-                        .show()
-                }
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Exit IdleArc Observer?")
+                    .setMessage("Make sure to tap Export first if you have unsaved monitoring data.")
+                    .setPositiveButton("Exit") { _, _ -> finish() }
+                    .setNegativeButton("Stay", null)
+                    .show()
             }
         })
 
@@ -132,7 +123,7 @@ class MainActivity : AppCompatActivity() {
         ) { raw ->
             if (raw.isNullOrBlank() || raw == "null" || raw == "\"\"") {
                 statusDot.setBackgroundColor(Color.parseColor("#6e6684"))
-                statusText.text = "IDLE · waiting"
+                statusText.text = "IDLE"
                 return@evaluateJavascript
             }
             runCatching {
@@ -142,29 +133,27 @@ class MainActivity : AppCompatActivity() {
                     raw
                 }
                 val s = JSONObject(unquoted)
-                val paused = s.optBoolean("paused", false)
-                val detached = s.optBoolean("detached", false)
+                val monitoring = s.optBoolean("monitoring", false)
                 val events = s.optInt("events", 0)
-                val endpoints = s.optInt("endpoints", 0)
+                val shapes = s.optInt("shapes", 0)
+                val lastNote = s.optString("lastNote", "")
 
-                when {
-                    detached -> {
-                        statusDot.setBackgroundColor(Color.parseColor("#ef4444"))
-                        statusText.text = "DETACHED"
-                        btnPause.text = "Off"
+                if (monitoring) {
+                    statusDot.setBackgroundColor(Color.parseColor("#34d399"))
+                    statusText.text = "REC · $events ev · $shapes sh"
+                    btnMonitor.text = "Stop"
+                    btnMonitor.setBackgroundColor(Color.parseColor("#4a1d2a"))
+                    btnMonitor.setTextColor(Color.parseColor("#fecaca"))
+                } else {
+                    statusDot.setBackgroundColor(if (lastNote.startsWith("COPIED")) Color.parseColor("#34d399") else Color.parseColor("#6e6684"))
+                    statusText.text = when {
+                        lastNote.isNotBlank() -> lastNote
+                        events > 0 -> "READY · $events ev · $shapes sh"
+                        else -> "IDLE"
                     }
-                    paused -> {
-                        statusDot.setBackgroundColor(Color.parseColor("#f59e0b"))
-                        statusText.text = "PAUSED · $events ev"
-                        btnPause.text = "Resume"
-                        btnPause.setTextColor(Color.parseColor("#6ee7b7"))
-                    }
-                    else -> {
-                        statusDot.setBackgroundColor(Color.parseColor("#8b5cf6"))
-                        statusText.text = "LIVE · $events ev · $endpoints ep"
-                        btnPause.text = "Pause"
-                        btnPause.setTextColor(Color.parseColor("#fde68a"))
-                    }
+                    btnMonitor.text = "Monitor"
+                    btnMonitor.setBackgroundColor(Color.parseColor("#2a1c4d"))
+                    btnMonitor.setTextColor(Color.parseColor("#eeeaf6"))
                 }
             }
         }

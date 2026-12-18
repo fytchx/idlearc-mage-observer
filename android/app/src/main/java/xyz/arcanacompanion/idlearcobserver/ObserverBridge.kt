@@ -1,9 +1,13 @@
 package xyz.arcanacompanion.idlearcobserver
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.os.Build
 import android.view.WindowManager
 import android.webkit.WebView
+import android.widget.Toast
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -30,14 +34,59 @@ class ObserverBridge(
         }
     }
 
+    private fun copyText(label: String, text: String): Boolean {
+        return runCatching {
+            val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText(label, text))
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun toast(msg: String) {
+        activity.runOnUiThread {
+            Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun handleMessage(raw: String, replyProxy: JavaScriptReplyProxy) {
         val json = runCatching { JSONObject(raw) }.getOrNull() ?: return
         when (json.optString("type")) {
+            "TOAST" -> {
+                val text = json.optString("text", "")
+                if (text.isNotBlank()) toast(text)
+            }
+
+            "EXPORT_AND_COPY" -> {
+                val clipText = json.optString("clipboardText", "")
+                val filename = json.optString("filename", "idlearc-discovery.json")
+                val mime = json.optString("mime", "application/json")
+                val content = json.optString("content", "{}")
+                val kb = ((clipText.toByteArray(Charsets.UTF_8).size + 1023) / 1024).coerceAtLeast(1)
+
+                activity.runOnUiThread {
+                    val copied = if (clipText.isNotBlank()) copyText("IdleArc Discovery Handoff", clipText) else false
+                    val saved = ExportManager.saveExport(activity, filename, mime, content)
+
+                    val status = when {
+                        copied && saved.isSuccess -> "Copied ${kb}KB + saved backup!"
+                        copied -> "Copied ${kb}KB to clipboard!"
+                        saved.isSuccess -> "Saved backup (clipboard failed)"
+                        else -> "Export failed: ${saved.exceptionOrNull()?.message ?: "unknown"}"
+                    }
+                    Toast.makeText(activity, status, Toast.LENGTH_LONG).show()
+
+                    val reply = JSONObject()
+                        .put("type", if (copied) "COPY_OK" else "EXPORT_ERR")
+                        .put("bytes", clipText.toByteArray(Charsets.UTF_8).size)
+                    replyProxy.postMessage(reply.toString())
+                }
+            }
+
             "HEALTH_CHECK" -> {
                 val wvVersion = WebViewCompat.getCurrentWebViewPackage(activity)?.versionName ?: "unknown"
                 val reply = JSONObject()
                     .put("type", "HEALTH_ACK")
-                    .put("version", "0.1.0-s3")
+                    .put("version", "0.2.0-s3")
                     .put("androidApi", Build.VERSION.SDK_INT)
                     .put("webViewVersion", wvVersion)
                 replyProxy.postMessage(reply.toString())
@@ -66,6 +115,11 @@ class ObserverBridge(
                 val mime = json.optString("mime", "application/json")
                 val content = json.optString("content", "{}")
                 val res = ExportManager.saveExport(activity, filename, mime, content)
+                if (res.isSuccess) {
+                    toast("Saved ${res.getOrDefault(filename)}")
+                } else {
+                    toast("Export error: ${res.exceptionOrNull()?.message ?: "unknown"}")
+                }
                 val reply = if (res.isSuccess) {
                     JSONObject()
                         .put("type", "EXPORT_OK")

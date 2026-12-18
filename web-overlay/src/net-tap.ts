@@ -39,8 +39,11 @@ export interface NetTapHandle {
   detach(): void;
 }
 
-export function installNetTap(onEvent: (ev: RawTelemetryEvent) => void): NetTapHandle {
-  let paused = false;
+export function installNetTap(
+  onEvent: (ev: RawTelemetryEvent) => void,
+  options: { startPaused?: boolean } = {}
+): NetTapHandle {
+  let paused = options.startPaused ?? true;
   let detached = false;
 
   const origFetch = window.fetch;
@@ -208,7 +211,7 @@ export function installNetTap(onEvent: (ev: RawTelemetryEvent) => void): NetTapH
     return origXhrSend.call(this, body);
   };
 
-  // 3. Passive WebSocket Proxy (preserves instanceof, prototypes & static constants)
+  // 3. Passive WebSocket Proxy (always wraps before Flutter boots; emits only when not paused)
   if (typeof OrigWS === 'function') {
     const proxiedWS = new Proxy(OrigWS, {
       construct(target, args, newTarget) {

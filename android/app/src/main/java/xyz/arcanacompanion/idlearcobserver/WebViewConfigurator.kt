@@ -1,0 +1,65 @@
+package xyz.arcanacompanion.idlearcobserver
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.view.View
+import android.webkit.CookieManager
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+
+object WebViewConfigurator {
+    private val ALLOWED_ORIGINS = setOf("https://idlearc.com", "https://*.idlearc.com")
+
+    @SuppressLint("SetJavaScriptEnabled")
+    fun configure(context: Context, webView: WebView) {
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            @Suppress("DEPRECATION")
+            databaseEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            mediaPlaybackRequiresUserGesture = true
+            cacheMode = WebSettings.LOAD_DEFAULT
+            useWideViewPort = true
+            loadWithOverviewMode = true
+        }
+
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(webView, true)
+        }
+
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val uri = request.url
+                val host = uri.host?.lowercase() ?: return false
+                val isIdleArc = uri.scheme.equals("https", ignoreCase = true) &&
+                    (host == "idlearc.com" || host.endsWith(".idlearc.com"))
+                if (isIdleArc) return false
+                if (uri.scheme.equals("https", ignoreCase = true)) {
+                    ExternalLinks.openHttps(context, uri.toString())
+                    return true
+                }
+                return true
+            }
+        }
+
+        // Pre-boot injection so fetch/XHR/WebSocket are wrapped before Flutter loads
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            val script = runCatching {
+                context.assets.open("observer.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
+            }.getOrNull()
+            if (!script.isNullOrBlank()) {
+                WebViewCompat.addDocumentStartJavaScript(webView, script, ALLOWED_ORIGINS)
+            }
+        }
+    }
+}

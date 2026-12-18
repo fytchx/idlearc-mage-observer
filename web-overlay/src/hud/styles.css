@@ -1,9 +1,10 @@
 :host {
-  --bg: rgba(14, 11, 24, 0.96);
-  --card: rgba(25, 20, 38, 0.95);
-  --line: rgba(139, 92, 246, 0.28);
+  --bg: #0c0918;
+  --card: #151026;
+  --card-2: #1c1533;
+  --line: #2c224a;
   --text: #eeeaf6;
-  --muted: #a49cb8;
+  --muted: #9e95b5;
   --accent: #8b5cf6;
   --amber: #f59e0b;
   --pink: #d946ef;
@@ -18,11 +19,11 @@
 
 .mo-pill {
   position: fixed;
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   border: 1.5px solid var(--pill-color, var(--accent));
-  background: rgba(16, 12, 28, 0.92);
+  background: #120d22;
   color: var(--text);
   font-weight: 800;
   font-size: 13px;
@@ -32,12 +33,10 @@
   pointer-events: auto;
   touch-action: none;
   user-select: none;
-  box-shadow: 0 0 14px -2px var(--pill-color, var(--accent)), 0 6px 18px rgba(0, 0, 0, 0.55);
-  transition: border-color 0.2s, box-shadow 0.2s, transform 0.1s;
 }
 
 .mo-pill:active {
-  transform: scale(0.94);
+  opacity: 0.85;
 }
 
 .mo-pill-dot {
@@ -52,20 +51,18 @@
 
 .mo-drawer {
   position: fixed;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
-  max-height: 56vh;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 58vh;
   display: flex;
   flex-direction: column;
-  border-radius: 16px;
+  border-radius: 14px 14px 0 0;
   background: var(--bg);
-  border: 1px solid var(--line);
+  border-top: 1px solid var(--accent);
   color: var(--text);
   pointer-events: auto;
-  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.65);
   overflow: hidden;
-  backdrop-filter: blur(10px);
 }
 
 .mo-drawer[hidden] {
@@ -76,13 +73,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 9px 12px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--line);
-  background: rgba(24, 18, 40, 0.95);
+  background: #120d22;
 }
 
 .mo-title {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
   letter-spacing: 0.04em;
 }
@@ -94,11 +91,11 @@
 
 .mo-close {
   border: 1px solid var(--line);
-  background: var(--card);
+  background: var(--card-2);
   color: var(--text);
-  border-radius: 8px;
-  padding: 4px 9px;
-  font-size: 12px;
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -107,7 +104,7 @@
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   border-bottom: 1px solid var(--line);
-  background: rgba(18, 14, 30, 0.95);
+  background: #0f0b1d;
 }
 
 .mo-tab {
@@ -124,13 +121,14 @@
 .mo-tab.active {
   color: var(--text);
   border-bottom-color: var(--accent);
+  background: #151026;
 }
 
 .mo-body {
-  padding: 10px 12px;
+  padding: 10px;
   overflow-y: auto;
-  font-size: 12.5px;
-  line-height: 1.4;
+  font-size: 12px;
+  line-height: 1.35;
   display: grid;
   gap: 8px;
 }
@@ -138,13 +136,13 @@
 .mo-card {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 11px;
-  padding: 9px 10px;
+  border-radius: 10px;
+  padding: 8px 10px;
 }
 
 .mo-card h4 {
-  margin: 0 0 4px;
-  font-size: 11px;
+  margin: 0 0 5px;
+  font-size: 10.5px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--muted);
@@ -161,7 +159,7 @@
 
 .mo-mono {
   font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 11px;
+  font-size: 10.5px;
   color: #c4b5fd;
   word-break: break-all;
 }
@@ -174,10 +172,10 @@
 
 .mo-btn {
   border: 1px solid var(--line);
-  background: rgba(139, 92, 246, 0.14);
+  background: var(--card-2);
   color: var(--text);
-  border-radius: 9px;
-  padding: 8px 8px;
+  border-radius: 8px;
+  padding: 8px;
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
@@ -185,24 +183,24 @@
 }
 
 .mo-btn:active {
-  transform: scale(0.97);
+  opacity: 0.8;
 }
 
 .mo-btn.warn {
-  border-color: rgba(245, 158, 11, 0.45);
-  background: rgba(245, 158, 11, 0.14);
+  border-color: #92600f;
+  background: #281c0c;
   color: #fde68a;
 }
 
 .mo-btn.danger {
-  border-color: rgba(239, 68, 68, 0.5);
-  background: rgba(239, 68, 68, 0.16);
+  border-color: #8f2323;
+  background: #2b1014;
   color: #fecaca;
 }
 
 .mo-btn.ok {
-  border-color: rgba(52, 211, 153, 0.45);
-  background: rgba(52, 211, 153, 0.14);
+  border-color: #1f6b52;
+  background: #102922;
   color: #a7f3d0;
 }
 
@@ -212,23 +210,23 @@
   border-radius: 999px;
   font-size: 10px;
   font-weight: 700;
-  background: rgba(139, 92, 246, 0.22);
+  background: #251a44;
   color: #ddd6fe;
 }
 
 .mo-note {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 11px;
 }
 
 .mo-list {
   display: grid;
-  gap: 6px;
+  gap: 5px;
 }
 
 .mo-item {
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
+  border: 1px solid #241b3f;
+  border-radius: 7px;
   padding: 6px 8px;
-  background: rgba(10, 8, 18, 0.6);
+  background: #100c1e;
 }

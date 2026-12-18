@@ -14,10 +14,20 @@ interface NativeBridge {
   addEventListener?(type: 'message', listener: (ev: MessageEvent) => void): void;
 }
 
+interface ObserverUIControl {
+  toggleDrawer(): void;
+  togglePause(): void;
+  readLabels(): void;
+  exportDiscovery(): void;
+  exportBackup(): void;
+  getState(): { paused: boolean; detached: boolean; events: number; endpoints: number };
+}
+
 declare global {
   interface Window {
     __idlearcMageObserverActive?: boolean;
     __idlearcMageObserverBack?: () => boolean;
+    __idlearcMageObserverUI?: ObserverUIControl;
     IdleArcNative?: NativeBridge;
   }
 }
@@ -47,7 +57,10 @@ function boot(): void {
 
   const storage = new ObserverStorage();
   const discovery = new DiscoveryAdapter();
-  let healthStatus = window.IdleArcNative ? 'Connected (pending ack)' : 'Browser mode (no native bridge)';
+  const s3Live = new S3LiveAdapter();
+  const hasNative = !!window.IdleArcNative && typeof window.IdleArcNative.postMessage === 'function';
+  let detached = false;
+  let healthStatus = hasNative ? 'Connected (pending ack)' : 'Browser mode (no native bridge)';
 
   const postNative = (payload: Record<string, unknown>): boolean => {
     if (window.IdleArcNative && typeof window.IdleArcNative.postMessage === 'function') {
@@ -81,7 +94,6 @@ function boot(): void {
     });
   }
 
-  const s3Live = new S3LiveAdapter();
   const netTap = installNetTap((ev) => {
     discovery.ingest(ev);
     s3Live.ingest(ev);
@@ -89,7 +101,8 @@ function boot(): void {
   });
 
   const shadowHost = createShadowHost(cssText);
-  const pill = createPill(shadowHost.shadow, () => drawer.toggle());
+  // Hide floating pill when running inside our Android shell (native bottom bar replaces it)
+  const pill = hasNative ? null : createPill(shadowHost.shadow, () => drawer.toggle());
 
   const exportFile = (filename: string, data: unknown) => {
     const safeName = safeFilename(filename);
@@ -105,7 +118,45 @@ function boot(): void {
 
   let hudTimer: number | null = null;
 
+  const togglePause = () => {
+    const next = !netTap.isPaused();
+    netTap.setPaused(next);
+    pill?.setSeverity(next ? 'amber' : 'healthy');
+    pill?.setLabel(next ? 'II' : 'M');
+    drawer.render();
+  };
+
+  const captureLabels = () => {
+    const snap = readScreenLabels();
+    discovery.ingest({
+      t: snap.capturedAt,
+      kind: 'semantics',
+      src: location.href,
+      payloadType: 'json',
+      bytes: JSON.stringify(snap.labels).length,
+      data: snap,
+    });
+    return snap;
+  };
+
+  const exportDiscovery = () => {
+    const ts = new Date().toISOString().replace(/[:.]/g, '-');
+    exportFile(`idlearc-discovery-${ts}.json`, discovery.exportSnapshot());
+  };
+
+  const exportBackup = () => {
+    const ts = new Date().toISOString().replace(/[:.]/g, '-');
+    storage
+      .exportAll()
+      .then((dump) => exportFile(`idlearc-backup-${ts}.json`, dump))
+      .catch(() => {
+        healthStatus = 'DB backup failed';
+        drawer.render();
+      });
+  };
+
   const detach = () => {
+    detached = true;
     if (hudTimer !== null) {
       clearInterval(hudTimer);
       hudTimer = null;
@@ -114,45 +165,26 @@ function boot(): void {
     shadowHost.destroy();
     window.__idlearcMageObserverActive = false;
     delete window.__idlearcMageObserverBack;
+    // Keep minimal UI state getter so the native bar shows DETACHED
+    window.__idlearcMageObserverUI = {
+      toggleDrawer() {},
+      togglePause() {},
+      readLabels() {},
+      exportDiscovery() {},
+      exportBackup() {},
+      getState: () => ({ paused: true, detached: true, events: discovery.totalEvents, endpoints: discovery.getSummaries().length }),
+    };
   };
 
   const drawer = createDrawer(shadowHost.shadow, discovery, {
     getPaused: () => netTap.isPaused(),
-    onTogglePause() {
-      const next = !netTap.isPaused();
-      netTap.setPaused(next);
-      pill.setSeverity(next ? 'amber' : 'healthy');
-      pill.setLabel(next ? 'II' : 'M');
-    },
-    onReadLabels() {
-      const snap = readScreenLabels();
-      discovery.ingest({
-        t: snap.capturedAt,
-        kind: 'semantics',
-        src: location.href,
-        payloadType: 'json',
-        bytes: JSON.stringify(snap.labels).length,
-        data: snap,
-      });
-      return snap;
-    },
+    onTogglePause: togglePause,
+    onReadLabels: captureLabels,
     onToggleKeepScreenOn(enabled: boolean) {
       postNative({ type: 'SET_KEEP_SCREEN_ON', enabled });
     },
-    onExportDiscovery() {
-      const ts = new Date().toISOString().replace(/[:.]/g, '-');
-      exportFile(`idlearc-discovery-${ts}.json`, discovery.exportSnapshot());
-    },
-    onExportBackup() {
-      const ts = new Date().toISOString().replace(/[:.]/g, '-');
-      storage
-        .exportAll()
-        .then((dump) => exportFile(`idlearc-backup-${ts}.json`, dump))
-        .catch(() => {
-          healthStatus = 'DB backup failed';
-          drawer.render();
-        });
-    },
+    onExportDiscovery: exportDiscovery,
+    onExportBackup: exportBackup,
     onHealthCheck() {
       const sent = postNative({ type: 'HEALTH_CHECK' });
       if (!sent) healthStatus = 'No native bridge';
@@ -166,6 +198,23 @@ function boot(): void {
     getRawCount: () => storage.getRawCount(),
     getHealthStatus: () => healthStatus,
   });
+
+  window.__idlearcMageObserverUI = {
+    toggleDrawer: () => drawer.toggle(),
+    togglePause,
+    readLabels: () => {
+      captureLabels();
+      drawer.toggle(true);
+    },
+    exportDiscovery,
+    exportBackup,
+    getState: () => ({
+      paused: netTap.isPaused(),
+      detached,
+      events: discovery.totalEvents,
+      endpoints: discovery.getSummaries().length,
+    }),
+  };
 
   window.__idlearcMageObserverBack = () => {
     if (drawer.isOpen()) {

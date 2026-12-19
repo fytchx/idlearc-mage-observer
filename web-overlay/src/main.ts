@@ -1,4 +1,5 @@
 import { DiscoveryAdapter } from './adapters/discovery-adapter';
+import { CommunityHarvester } from './community-harvester';
 import { S3LiveAdapter } from './adapters/s3-live-adapter';
 import { diffSnapshots, emptyHighWaterMarks, updateHighWaterMarks } from '../../engine/src/diff';
 import { evaluateEmpiricalWindow } from '../../engine/src/empirical';
@@ -65,6 +66,7 @@ function boot(): void {
 
   const storage = new ObserverStorage();
   const discovery = new DiscoveryAdapter();
+  const harvester = new CommunityHarvester();
   const recentDiffs: SnapshotDiff[] = [];
   let highWaterMarks: HighWaterMarks = emptyHighWaterMarks();
   let startedAt: number | null = null;
@@ -139,6 +141,7 @@ function boot(): void {
   const netTap = installNetTap(
     (ev) => {
       discovery.ingest(ev);
+      harvester.ingest(ev);
       s3Live.ingest(ev);
       pushStatus(false);
     },
@@ -166,11 +169,12 @@ function boot(): void {
     const snap = readScreenLabels();
     const semanticsLabels = snap.hostFound ? snap.labels : [];
 
-    const clipboardText = discovery.exportClipboardHandoff({
-      startedAt,
-      stoppedAt,
-      semanticsLabels,
-    });
+    const clipboardText =
+      discovery.exportClipboardHandoff({
+        startedAt,
+        stoppedAt,
+        semanticsLabels,
+      }) + harvester.exportMarkdownSummary();
 
     const ts = new Date(stoppedAt).toISOString().replace(/[:.]/g, '-');
     const filename = safeFilename(`idlearc-discovery-${ts}.json`);
@@ -180,6 +184,7 @@ function boot(): void {
         recentDiffs: recentDiffs.slice(0, 30),
         highWaterMarks,
         forgeRoi: rankForgeRoi(s3Live.forgeTracks).slice(0, 11),
+        communityData: harvester.exportBundle(),
       }),
       null,
       2
@@ -258,6 +263,8 @@ function boot(): void {
     }
     if (!anyMark) lines.push('None recorded yet.');
 
+    lines.push('', '── COMMUNITY HARVEST ──');
+    lines.push(harvester.getSummaryLine());
     lines.push('', '── RECENT DIFFS ──');
     if (recentDiffs.length) {
       for (const d of recentDiffs.slice(0, 8)) {
@@ -273,6 +280,7 @@ function boot(): void {
   const resetSession = () => {
     netTap.setPaused(true);
     discovery.reset();
+    harvester.reset();
     s3Live.reset();
     startedAt = null;
     lastNote = '';

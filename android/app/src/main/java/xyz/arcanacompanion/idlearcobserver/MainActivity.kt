@@ -1,7 +1,10 @@
 package xyz.arcanacompanion.idlearcobserver
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
@@ -9,8 +12,10 @@ import android.webkit.CookieManager
 import android.webkit.WebView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -24,6 +29,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnMonitor: TextView
     private lateinit var btnScreen: TextView
     private var keepScreenOn = false
+    private var isMonitoring = false
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* Permission result handled gracefully in ObserverBridge */ }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,6 +67,8 @@ class MainActivity : AppCompatActivity() {
             applyStatus(monitoring, events, shapes, lastNote)
         }
         bridge.attach()
+
+        requestNotificationPermissionIfNeeded()
 
         btnMonitor.setOnClickListener { evalUi("toggleMonitor") }
         findViewById<View>(R.id.btn_export).setOnClickListener { evalUi("exportAndCopy") }
@@ -92,6 +104,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     private fun setDotColor(hex: String) {
         val bg = statusDot.background
         if (bg is GradientDrawable) {
@@ -102,9 +125,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyStatus(monitoring: Boolean, events: Int, shapes: Int, lastNote: String) {
+        isMonitoring = monitoring
         if (monitoring) {
             setDotColor("#34d399")
-            statusText.text = "REC · $events" + if (shapes > 0) " · ${shapes}s" else ""
+            statusText.text = when {
+                lastNote.startsWith("UPGRADE ") -> "$lastNote · $events"
+                shapes > 0 -> "REC · $events · ${shapes}s"
+                else -> "REC · $events"
+            }
             btnMonitor.text = "Stop"
             btnMonitor.setBackgroundResource(R.drawable.btn_bg_crimson)
             btnMonitor.setTextColor(Color.parseColor("#fecaca"))
@@ -136,7 +164,10 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         CookieManager.getInstance().flush()
-        webView.onPause()
+        // Keep WebView ticking passively while monitoring so upgrade-ready pings fire in background.
+        if (!isMonitoring) {
+            webView.onPause()
+        }
     }
 
     override fun onResume() {

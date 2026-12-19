@@ -2,6 +2,7 @@ import { CollectorEngine } from './collector';
 import { installNetTap } from './net-tap';
 import { isAllowedHttpsOrigin, safeFilename } from './sanitize';
 import { CollectorStorage } from './storage';
+import { UpgradePingTracker } from './upgrade-ping';
 
 interface NativeBridge {
   postMessage(message: string): void;
@@ -18,6 +19,7 @@ interface CollectorUIControl {
     shapes: number;
     mutations: number;
     lastNote: string;
+    upgradeReady: number;
   };
 }
 
@@ -52,6 +54,7 @@ function boot(): void {
 
   const storage = new CollectorStorage();
   const collector = new CollectorEngine();
+  const upgradePing = new UpgradePingTracker();
   let startedAt: number | null = null;
   let lastNote = '';
   let lastPushCount = 0;
@@ -70,6 +73,18 @@ function boot(): void {
       }
     }
     return false;
+  };
+
+  upgradePing.onReady = (alert) => {
+    lastNote = `UPGRADE ${alert.totalReady}`;
+    postNative({
+      type: 'UPGRADE_READY',
+      title: alert.title,
+      body: alert.body,
+      totalReady: alert.totalReady,
+      newSlots: alert.newSlots,
+    });
+    pushStatus(true);
   };
 
   const pushStatus = (force = false) => {
@@ -107,6 +122,7 @@ function boot(): void {
   const netTap = installNetTap(
     (ev) => {
       collector.ingest(ev);
+      upgradePing.ingest(ev);
       pushStatus(false);
     },
     { startPaused: true }
@@ -164,6 +180,7 @@ function boot(): void {
   const resetSession = () => {
     netTap.setPaused(true);
     collector.reset();
+    upgradePing.reset();
     void storage.clear();
     startedAt = null;
     lastNote = '';
@@ -184,6 +201,7 @@ function boot(): void {
         shapes: s.shapes,
         mutations: s.mutations,
         lastNote,
+        upgradeReady: upgradePing.getState().readySlots.length,
       };
     },
   };

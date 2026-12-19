@@ -155,3 +155,129 @@ describe('CollectorEngine', () => {
     expect(out.markdown).toContain('Key Drift vs Prior Export');
   });
 });
+
+import { UpgradePingTracker } from '../web-overlay/src/upgrade-ping';
+
+describe('UpgradePingTracker', () => {
+  it('seeds from forge/options without initial ping and fires when combat ticks cross cost threshold', () => {
+    const tracker = new UpgradePingTracker(60_000);
+    const alerts: string[] = [];
+    tracker.onReady = (a) => alerts.push(a.title);
+
+    // Initial seed: 1 slot already ready (weapon_1), 1 slot short on gold & materials (helmet)
+    const seedAlert = tracker.ingest(
+      ev('https://idlearc.com/api/forge/options', {
+        player_gold: 60,
+        player_materials: { mithril: 1, leech_gland: 4 },
+        tracks: [
+          {
+            track: 'weapon_1',
+            label: 'Weapon',
+            next_upgrade: { gold_cost: 50, materials: { mithril: 1 } },
+          },
+          {
+            track: 'helmet',
+            label: 'Helmet',
+            next_upgrade: { gold_cost: 68, materials: { mithril: 1, leech_gland: 5 } },
+          },
+        ],
+      })
+    );
+
+    expect(seedAlert).toBeNull();
+    expect(alerts).toHaveLength(0);
+    expect(tracker.getState().readySlots).toEqual(['weapon_1']);
+
+    // Tick 1: gold rises to 75, still short 1 leech_gland
+    const t1 = tracker.ingest({
+      ...ev('https://idlearc.com/api/combat/tick', {
+        attacks: [{ rewards: { userGold: 75, materials_credited: {} } }],
+      }),
+      t: 1700000010000,
+    });
+    expect(t1).toBeNull();
+
+    // Tick 2: leech_gland drops via materials_credited -> helmet crosses threshold
+    const t2 = tracker.ingest({
+      ...ev('https://idlearc.com/api/combat/tick', {
+        attacks: [{ rewards: { userGold: 82, materials_credited: { leech_gland: 1 } } }],
+      }),
+      t: 1700000020000,
+    });
+    expect(t2).not.toBeNull();
+    expect(t2?.newSlots).toEqual(['helmet']);
+    expect(t2?.totalReady).toBe(2);
+    expect(t2?.title).toBe('Upgrade ready: Helmet');
+    expect(alerts).toEqual(['Upgrade ready: Helmet']);
+
+    // Tick 3: already ready -> no duplicate ping
+    const t3 = tracker.ingest({
+      ...ev('https://idlearc.com/api/combat/tick', {
+        attacks: [{ rewards: { userGold: 95, materials_credited: { leech_gland: 2 } } }],
+      }),
+      t: 1700000025000,
+    });
+    expect(t3).toBeNull();
+  });
+
+  it('respects per-slot cooldown and falls back to materialsDropped when materials_credited is absent', () => {
+    const tracker = new UpgradePingTracker(60_000);
+    tracker.ingest(
+      ev('https://idlearc.com/api/forge/options', {
+        player_gold: 100,
+        player_materials: { hydra_scale: 3 },
+        tracks: [
+          {
+            track: 'gloves',
+            label: 'Gloves',
+            next_upgrade: { gold_cost: 68, materials: { hydra_scale: 4 } },
+          },
+        ],
+      })
+    );
+
+    const a1 = tracker.ingest({
+      ...ev('https://idlearc.com/api/combat/tick', {
+        attacks: [
+          {
+            rewards: {
+              userGold: 100,
+              materialsDropped: [{ slug: 'hydra_scale', quantity: 1 }],
+            },
+          },
+        ],
+      }),
+      t: 1700000100000,
+    });
+    expect(a1?.newSlots).toEqual(['gloves']);
+
+    // Spend materials via forge mutation (drops below threshold)
+    tracker.ingest(
+      ev(
+        'https://idlearc.com/api/forge/upgrade-max/gloves',
+        {
+          player_gold: 32,
+          player_materials: { hydra_scale: 0 },
+          tracks: [
+            {
+              track: 'gloves',
+              label: 'Gloves',
+              next_upgrade: { gold_cost: 89, materials: { hydra_scale: 1 } },
+            },
+          ],
+        },
+        { method: 'POST' }
+      )
+    );
+    expect(tracker.getState().readySlots).toEqual([]);
+
+    // Re-cross threshold within 60s cooldown -> suppressed
+    const suppressed = tracker.ingest({
+      ...ev('https://idlearc.com/api/combat/tick', {
+        attacks: [{ rewards: { userGold: 120, materials_credited: { hydra_scale: 2 } } }],
+      }),
+      t: 1700000120000,
+    });
+    expect(suppressed).toBeNull();
+  });
+});

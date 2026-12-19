@@ -14,9 +14,7 @@
     "noUnusedParameters": true
   },
   "include": [
-    "engine/src/**/*.ts",
-    "engine/tests/**/*.ts",
     "web-overlay/src/**/*.ts",
-    "web-overlay/tests/**/*.ts"
+    "tests/**/*.ts"
   ]
 }

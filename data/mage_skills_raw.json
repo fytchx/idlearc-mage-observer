@@ -1,0 +1,649 @@
+{
+  "name": "Mage",
+  "trees": [
+    {
+      "name": "Arcane",
+      "skills": [
+        {
+          "id": "3kf7i7",
+          "name": "Magic Blast",
+          "line": "Half your attacks deal +{a}% damage. +{b}% Area Damage.",
+          "image": "mage/mage_magic_blast.webp",
+          "level": 1,
+          "gate": 0,
+          "tier": 1,
+          "ultimate": false,
+          "max": 10,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 4
+            },
+            {
+              "per_rank": 1,
+              "limit": 20,
+              "shared": "area_damage"
+            }
+          ]
+        },
+        {
+          "id": "12xom0n",
+          "name": "Spell Mastery",
+          "line": "+{a}% Attack Damage. Every third attack deals {b}% more damage.",
+          "image": "mage/mage_spell_mastery.webp",
+          "level": 1,
+          "gate": 0,
+          "tier": 1,
+          "ultimate": false,
+          "max": 5,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 3
+            },
+            {
+              "per_rank": 4,
+              "limit": 40
+            }
+          ]
+        },
+        {
+          "id": "pmvnm8",
+          "name": "Arcane Siphon",
+          "line": "Life on Hit heals {a}% more. +{b}% Double Damage Chance.",
+          "image": "mage/mage_arcane_siphon.webp",
+          "level": 1,
+          "gate": 0,
+          "tier": 1,
+          "ultimate": false,
+          "max": 5,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 10,
+              "limit": 100
+            },
+            {
+              "per_rank": 1
+            }
+          ]
+        },
+        {
+          "id": "1a63rsb",
+          "name": "Arcane Surge",
+          "line": "+{a}% Double Damage Chance. Kills monsters under {b}% health.",
+          "image": "mage/mage_arcane_surge.webp",
+          "level": 1,
+          "gate": 5,
+          "tier": 2,
+          "ultimate": false,
+          "max": 5,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 2
+            },
+            {
+              "per_rank": 1,
+              "limit": 10
+            }
+          ]
+        },
+        {
+          "id": "2un9wc",
+          "name": "Unstable Energy",
+          "line": "Magic Blast triggers {a}% more often and deals +{b}% more",
+          "image": "mage/mage_unstable_energy.webp",
+          "level": 1,
+          "gate": 5,
+          "tier": 2,
+          "ultimate": false,
+          "max": 5,
+          "needs": [
+            "3kf7i7"
+          ],
+          "numbers": [
+            {
+              "per_rank": 5,
+              "shared": "magic_blast_chance"
+            },
+            {
+              "per_rank": 2
+            }
+          ]
+        },
+        {
+          "id": "uzmq7z",
+          "name": "Arcane Cascade",
+          "line": "When an attack deals double damage or more, it deals {a}% more damage",
+          "image": "mage/mage_arcane_cascade.webp",
+          "level": 1,
+          "gate": 10,
+          "tier": 3,
+          "ultimate": false,
+          "max": 5,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 4,
+              "limit": 40
+            }
+          ]
+        },
+        {
+          "id": "1jrpctx",
+          "name": "Arcane Wave",
+          "line": "+{a}% Area Damage",
+          "image": "mage/mage_arcane_wave.webp",
+          "level": 1,
+          "gate": 10,
+          "tier": 3,
+          "ultimate": false,
+          "max": 5,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 1,
+              "limit": 20,
+              "shared": "area_damage"
+            }
+          ]
+        },
+        {
+          "id": "1sejj1v",
+          "name": "Arcane Nova",
+          "line": "+{a}% Area Damage",
+          "image": "mage/mage_arcane_nova.webp",
+          "level": 1,
+          "gate": 20,
+          "tier": 4,
+          "ultimate": true,
+          "max": 3,
+          "needs": [],
+          "numbers": [
+            {
+              "ranks": [
+                10,
+                15,
+                20
+              ],
+              "shared": "area_damage"
+            }
+          ]
+        },
+        {
+          "id": "1ilsg4n",
+          "name": "Arcane Charge",
+          "line": "Every third attack deals {a}% more damage",
+          "image": "mage/mage_arcane_charge.webp",
+          "level": 1,
+          "gate": 20,
+          "tier": 4,
+          "ultimate": true,
+          "max": 3,
+          "needs": [],
+          "numbers": [
+            {
+              "ranks": [
+                60,
+                90,
+                120
+              ]
+            }
+          ]
+        },
+        {
+          "id": "1ge9z8j",
+          "name": "Mirror Image",
+          "line": "{a}% of monster attacks hit a copy of you instead, even past your dodge limit. After that, your next attack deals {b}% more damage.",
+          "image": "mage/mage_mirror_image.webp",
+          "level": 1,
+          "gate": 20,
+          "tier": 4,
+          "ultimate": true,
+          "max": 3,
+          "needs": [],
+          "numbers": [
+            {
+              "ranks": [
+                15,
+                25,
+                35
+              ]
+            },
+            {
+              "ranks": [
+                20,
+                30,
+                40
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Destruction",
+      "skills": [
+        {
+          "id": "12hohl3",
+          "name": "Fire Infusion",
+          "line": "+{a}% Attack Damage",
+          "image": "mage/mage_fire_infusion.webp",
+          "level": 1,
+          "gate": 0,
+          "tier": 1,
+          "ultimate": false,
+          "max": 10,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 5
+            }
+          ]
+        },
+        {
+          "id": "1ojfxpc",
+          "name": "Inferno",
+          "line": "Monsters you have already hit take {a}% more damage from you",
+          "image": "mage/mage_inferno.webp",
+          "level": 1,
+          "gate": 0,
+          "tier": 1,
+          "ultimate": false,
+          "max": 5,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 2,
+              "limit": 20
+            }
+          ]
+        },
+        {
+          "id": "139uy0",
+          "name": "Combustion",
+          "line": "+{a}% Double Damage Chance. After you kill a monster, your next attack deals {b}% more damage.",
+          "image": "mage/mage_combustion.webp",
+          "level": 1,
+          "gate": 0,
+          "tier": 1,
+          "ultimate": false,
+          "max": 5,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 2
+            },
+            {
+              "per_rank": 3,
+              "limit": 10
+            }
+          ]
+        },
+        {
+          "id": "1fr2ke3",
+          "name": "Burning Soul",
+          "line": "+{a}% Crit Damage. Magic and Rare monsters take {b}% more damage from you.",
+          "image": "mage/mage_burning_soul.webp",
+          "level": 1,
+          "gate": 5,
+          "tier": 2,
+          "ultimate": false,
+          "max": 5,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 8
+            },
+            {
+              "per_rank": 2,
+              "limit": 20
+            }
+          ]
+        },
+        {
+          "id": "q9p3ud",
+          "name": "Melting Point",
+          "line": "+{a}% Crit Chance. Monsters you have already hit deal {b}% less damage to you.",
+          "image": "mage/mage_melting_point.webp",
+          "level": 1,
+          "gate": 5,
+          "tier": 2,
+          "ultimate": false,
+          "max": 5,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 2
+            },
+            {
+              "per_rank": 2,
+              "limit": 20
+            }
+          ]
+        },
+        {
+          "id": "1weho6k",
+          "name": "Pyroclasm",
+          "line": "Crits deal +{a}% more damage",
+          "image": "mage/mage_pyroclasm.webp",
+          "level": 1,
+          "gate": 10,
+          "tier": 3,
+          "ultimate": false,
+          "max": 5,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 5,
+              "limit": 100
+            }
+          ]
+        },
+        {
+          "id": "1ex82ax",
+          "name": "Wildfire",
+          "line": "{a}% more damage for each other monster in the fight",
+          "image": "mage/mage_wildfire.webp",
+          "level": 1,
+          "gate": 10,
+          "tier": 3,
+          "ultimate": false,
+          "max": 5,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 1,
+              "limit": 10
+            }
+          ]
+        },
+        {
+          "id": "r3wdnm",
+          "name": "Chain Reaction",
+          "line": "Monsters you kill explode: every other monster takes {a}% of the dead one's max life. If that kills a monster, it explodes too.",
+          "image": "mage/mage_chain_reaction.webp",
+          "level": 1,
+          "gate": 20,
+          "tier": 4,
+          "ultimate": true,
+          "max": 3,
+          "needs": [],
+          "numbers": [
+            {
+              "ranks": [
+                5,
+                7,
+                10
+              ]
+            }
+          ]
+        },
+        {
+          "id": "1fi2jwo",
+          "name": "Meltdown",
+          "line": "Monsters that survive your first attack take {a}% more damage from you",
+          "image": "mage/mage_meltdown.webp",
+          "level": 1,
+          "gate": 20,
+          "tier": 4,
+          "ultimate": true,
+          "max": 3,
+          "needs": [],
+          "numbers": [
+            {
+              "ranks": [
+                15,
+                25,
+                35
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nsce74",
+          "name": "Molten Armor",
+          "line": "Every monster that attacks you, hit or miss, takes {a}% of your last attack as damage",
+          "image": "mage/mage_molten_armor.webp",
+          "level": 1,
+          "gate": 20,
+          "tier": 4,
+          "ultimate": true,
+          "max": 3,
+          "needs": [],
+          "numbers": [
+            {
+              "ranks": [
+                5,
+                9,
+                13
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Chaos",
+      "skills": [
+        {
+          "id": "fiieen",
+          "name": "Wild Magic",
+          "line": "+{a}% Crit Chance, +{b}% Crit Damage. Each attack deals up to {c}% more damage, at random.",
+          "image": "mage/mage_wild_magic.webp",
+          "level": 1,
+          "gate": 0,
+          "tier": 1,
+          "ultimate": false,
+          "max": 10,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 2
+            },
+            {
+              "per_rank": 1
+            },
+            {
+              "per_rank": 2,
+              "limit": 20
+            }
+          ]
+        },
+        {
+          "id": "wv1i5m",
+          "name": "Fortune's Favor",
+          "line": "+{a}% Gold, +{b}% Material Drops",
+          "image": "mage/mage_fortunes_favor.webp",
+          "level": 1,
+          "gate": 0,
+          "tier": 1,
+          "ultimate": false,
+          "max": 5,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 5
+            },
+            {
+              "per_rank": 5
+            }
+          ]
+        },
+        {
+          "id": "19i2ftj",
+          "name": "Mind Spike",
+          "line": "+{a}% Focus Damage",
+          "image": "mage/mage_mind_spike.webp",
+          "level": 1,
+          "gate": 0,
+          "tier": 1,
+          "ultimate": false,
+          "max": 5,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 1,
+              "limit": 20,
+              "shared": "focus_damage"
+            }
+          ]
+        },
+        {
+          "id": "qjokww",
+          "name": "Chaos Bolt",
+          "line": "+{a}% Crit Damage. 1 in 10 attacks is a Chaos Bolt: it deals {b}% more damage.",
+          "image": "mage/mage_chaos_bolt.webp",
+          "level": 1,
+          "gate": 5,
+          "tier": 2,
+          "ultimate": false,
+          "max": 5,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 10
+            },
+            {
+              "per_rank": 12,
+              "limit": 120
+            }
+          ]
+        },
+        {
+          "id": "5h6pye",
+          "name": "Soul Harvest",
+          "line": "+{a} Life on Kill, +{b}% Ruby Drops, +{c}% Rune Drops",
+          "image": "mage/mage_soul_harvest.webp",
+          "level": 1,
+          "gate": 5,
+          "tier": 2,
+          "ultimate": false,
+          "max": 5,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 4
+            },
+            {
+              "per_rank": 3
+            },
+            {
+              "per_rank": 1
+            }
+          ]
+        },
+        {
+          "id": "1ptfsyn",
+          "name": "Reality Warp",
+          "line": "+{a}% Extra Hit Chance, +{b}% Boss Damage. A new monster has a {c}% chance to start at half health.",
+          "image": "mage/mage_reality_warp.webp",
+          "level": 1,
+          "gate": 10,
+          "tier": 3,
+          "ultimate": false,
+          "max": 5,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 2
+            },
+            {
+              "per_rank": 5,
+              "shared": "boss_damage_bonus"
+            },
+            {
+              "per_rank": 1,
+              "limit": 15
+            }
+          ]
+        },
+        {
+          "id": "1d4ci4e",
+          "name": "Chaos Incarnate",
+          "line": "+{a}% Crit Chance, Extra Hit Chance and Double Damage Chance. An attack that crits, hits twice or more and deals double damage or more deals {b}% more damage.",
+          "image": "mage/mage_chaos_incarnate.webp",
+          "level": 1,
+          "gate": 10,
+          "tier": 3,
+          "ultimate": false,
+          "max": 5,
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 2
+            },
+            {
+              "per_rank": 5,
+              "limit": 25
+            }
+          ]
+        },
+        {
+          "id": "1v3nxon",
+          "name": "Chaos Rift",
+          "line": "Every attack also hits one other monster for {a}% of its damage",
+          "image": "mage/mage_chaos_rift.webp",
+          "level": 1,
+          "gate": 20,
+          "tier": 4,
+          "ultimate": true,
+          "max": 3,
+          "needs": [],
+          "numbers": [
+            {
+              "ranks": [
+                13,
+                19,
+                25
+              ]
+            }
+          ]
+        },
+        {
+          "id": "1lxvo9b",
+          "name": "Critical Mass",
+          "line": "Your attacks always crit. Every 1% of crit chance above 100% gives {a}% crit damage.",
+          "image": "mage/mage_critical_mass.webp",
+          "level": 1,
+          "gate": 20,
+          "tier": 4,
+          "ultimate": true,
+          "max": 3,
+          "needs": [],
+          "numbers": [
+            {
+              "ranks": [
+                0.5,
+                0.75,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "id": "1fke4ir",
+          "name": "Grand Harvest",
+          "line": "{a}% more gold and materials for each monster after the first in a group",
+          "image": "mage/mage_grand_harvest.webp",
+          "level": 1,
+          "gate": 20,
+          "tier": 4,
+          "ultimate": true,
+          "max": 3,
+          "needs": [],
+          "numbers": [
+            {
+              "ranks": [
+                4,
+                7,
+                10
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

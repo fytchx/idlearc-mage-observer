@@ -1,21 +1,24 @@
-# AetherLens — Collector Only
+# AetherLens Vault (Minimal Railway Service)
 
-Minimal, zero-bloat, passive capture client for Android WebView.
-No optimizers, no relays, no OTA updaters, no collab pages.
+Single-service capture vault that merges sanitized `aetherlens-collector-*.json` exports into one persistent `master-s3.json` and exposes a clean `/summary` Markdown digest with `combat/tick` collapsed.
 
-## Safety & Scope
-- Strictly passive / read-only (`response.clone()`, XHR `load` `{ once: true }`, incoming `WebSocket` `Proxy`).
-- Origin-locked to `https://idlearc.com` and `https://*.idlearc.com` (`wss://ws.idlearc.com/app/JYEHc9aDLe`).
-- Recursive sanitization before storage/export: redacts auth, cookies, tokens, JWTs, emails, and keylogs while allowlisting `session_stats`. Non-secret correlation IDs (`profile_id`, `character_id`, `guild_id`, `config_version`) live in `meta`.
+## Deploy on Railway
+1. Push this folder to a GitHub repo and connect it as a new Railway service.
+2. Attach a **Volume** mounted at `/data`.
+3. Set environment variables:
+   - `INGEST_KEY` = any strong random secret string
+   - `DATA_DIR` = `/data` (default)
 
-## Exports
-- **Clipboard**: concise Markdown summary.
-- **`Download/IdleArcObserver/*.json`**: full `aetherlens-collector-v1` export (`meta`, `stats`, `endpoint_catalog`, `diffs_vs_prior`, `mutation_snapshots`, `reference_tables`).
-- **`Download/IdleArcObserver/*.md`**: Markdown session summary with key drift vs prior export.
-
-## Commands
+## Push latest capture from Termux
 ```bash
-npm run typecheck
-npm test
-npm run build:overlay
+export AL_KEY="your-ingest-key"
+export AL_URL="https://your-service.up.railway.app"
+alias alpush='curl -sf -X POST -H "Authorization: Bearer $AL_KEY" -H "Content-Type: application/json" --data-binary @"$(ls -t ~/storage/downloads/IdleArcObserver/*.json | head -n1)" "$AL_URL/ingest"'
+alpush
 ```
+
+## Endpoints
+- `GET /health` — public health check
+- `POST /ingest` — merge a collector JSON export (Bearer `INGEST_KEY`)
+- `GET /master` — full merged JSON vault (Bearer `INGEST_KEY` or `?key=`)
+- `GET /summary` — compact Markdown digest with `combat/tick` collapsed (Bearer `INGEST_KEY` or `?key=`)

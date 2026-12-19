@@ -1,0 +1,684 @@
+{
+  "title": "S3 Mage Playbook",
+  "updated": "2026-12-18",
+  "skillTrees": [
+    {
+      "name": "Arcane",
+      "skills": [
+        {
+          "id": "3kf7i7",
+          "name": "Magic Blast",
+          "tier": 1,
+          "gate": 0,
+          "max": 10,
+          "ultimate": false,
+          "line": "Half your attacks deal +{a}% damage. +{b}% Area Damage.",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 4
+            },
+            {
+              "per_rank": 1,
+              "limit": 20,
+              "shared": "area_damage"
+            }
+          ]
+        },
+        {
+          "id": "12xom0n",
+          "name": "Spell Mastery",
+          "tier": 1,
+          "gate": 0,
+          "max": 5,
+          "ultimate": false,
+          "line": "+{a}% Attack Damage. Every third attack deals {b}% more damage.",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 3
+            },
+            {
+              "per_rank": 4,
+              "limit": 40
+            }
+          ]
+        },
+        {
+          "id": "pmvnm8",
+          "name": "Arcane Siphon",
+          "tier": 1,
+          "gate": 0,
+          "max": 5,
+          "ultimate": false,
+          "line": "Life on Hit heals {a}% more. +{b}% Double Damage Chance.",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 10,
+              "limit": 100
+            },
+            {
+              "per_rank": 1
+            }
+          ]
+        },
+        {
+          "id": "1a63rsb",
+          "name": "Arcane Surge",
+          "tier": 2,
+          "gate": 5,
+          "max": 5,
+          "ultimate": false,
+          "line": "+{a}% Double Damage Chance. Kills monsters under {b}% health.",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 2
+            },
+            {
+              "per_rank": 1,
+              "limit": 10
+            }
+          ]
+        },
+        {
+          "id": "2un9wc",
+          "name": "Unstable Energy",
+          "tier": 2,
+          "gate": 5,
+          "max": 5,
+          "ultimate": false,
+          "line": "Magic Blast triggers {a}% more often and deals +{b}% more",
+          "needs": [
+            "3kf7i7"
+          ],
+          "numbers": [
+            {
+              "per_rank": 5,
+              "shared": "magic_blast_chance"
+            },
+            {
+              "per_rank": 2
+            }
+          ]
+        },
+        {
+          "id": "uzmq7z",
+          "name": "Arcane Cascade",
+          "tier": 3,
+          "gate": 10,
+          "max": 5,
+          "ultimate": false,
+          "line": "When an attack deals double damage or more, it deals {a}% more damage",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 4,
+              "limit": 40
+            }
+          ]
+        },
+        {
+          "id": "1jrpctx",
+          "name": "Arcane Wave",
+          "tier": 3,
+          "gate": 10,
+          "max": 5,
+          "ultimate": false,
+          "line": "+{a}% Area Damage",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 1,
+              "limit": 20,
+              "shared": "area_damage"
+            }
+          ]
+        },
+        {
+          "id": "1sejj1v",
+          "name": "Arcane Nova",
+          "tier": 4,
+          "gate": 20,
+          "max": 3,
+          "ultimate": true,
+          "line": "+{a}% Area Damage",
+          "needs": [],
+          "numbers": [
+            {
+              "ranks": [
+                10,
+                15,
+                20
+              ],
+              "shared": "area_damage"
+            }
+          ]
+        },
+        {
+          "id": "1ilsg4n",
+          "name": "Arcane Charge",
+          "tier": 4,
+          "gate": 20,
+          "max": 3,
+          "ultimate": true,
+          "line": "Every third attack deals {a}% more damage",
+          "needs": [],
+          "numbers": [
+            {
+              "ranks": [
+                60,
+                90,
+                120
+              ]
+            }
+          ]
+        },
+        {
+          "id": "1ge9z8j",
+          "name": "Mirror Image",
+          "tier": 4,
+          "gate": 20,
+          "max": 3,
+          "ultimate": true,
+          "line": "{a}% of monster attacks hit a copy of you instead, even past your dodge limit. After that, your next attack deals {b}% more damage.",
+          "needs": [],
+          "numbers": [
+            {
+              "ranks": [
+                15,
+                25,
+                35
+              ]
+            },
+            {
+              "ranks": [
+                20,
+                30,
+                40
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Destruction",
+      "skills": [
+        {
+          "id": "12hohl3",
+          "name": "Fire Infusion",
+          "tier": 1,
+          "gate": 0,
+          "max": 10,
+          "ultimate": false,
+          "line": "+{a}% Attack Damage",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 5
+            }
+          ]
+        },
+        {
+          "id": "1ojfxpc",
+          "name": "Inferno",
+          "tier": 1,
+          "gate": 0,
+          "max": 5,
+          "ultimate": false,
+          "line": "Monsters you have already hit take {a}% more damage from you",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 2,
+              "limit": 20
+            }
+          ]
+        },
+        {
+          "id": "139uy0",
+          "name": "Combustion",
+          "tier": 1,
+          "gate": 0,
+          "max": 5,
+          "ultimate": false,
+          "line": "+{a}% Double Damage Chance. After you kill a monster, your next attack deals {b}% more damage.",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 2
+            },
+            {
+              "per_rank": 3,
+              "limit": 10
+            }
+          ]
+        },
+        {
+          "id": "1fr2ke3",
+          "name": "Burning Soul",
+          "tier": 2,
+          "gate": 5,
+          "max": 5,
+          "ultimate": false,
+          "line": "+{a}% Crit Damage. Magic and Rare monsters take {b}% more damage from you.",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 8
+            },
+            {
+              "per_rank": 2,
+              "limit": 20
+            }
+          ]
+        },
+        {
+          "id": "q9p3ud",
+          "name": "Melting Point",
+          "tier": 2,
+          "gate": 5,
+          "max": 5,
+          "ultimate": false,
+          "line": "+{a}% Crit Chance. Monsters you have already hit deal {b}% less damage to you.",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 2
+            },
+            {
+              "per_rank": 2,
+              "limit": 20
+            }
+          ]
+        },
+        {
+          "id": "1weho6k",
+          "name": "Pyroclasm",
+          "tier": 3,
+          "gate": 10,
+          "max": 5,
+          "ultimate": false,
+          "line": "Crits deal +{a}% more damage",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 5,
+              "limit": 100
+            }
+          ]
+        },
+        {
+          "id": "1ex82ax",
+          "name": "Wildfire",
+          "tier": 3,
+          "gate": 10,
+          "max": 5,
+          "ultimate": false,
+          "line": "{a}% more damage for each other monster in the fight",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 1,
+              "limit": 10
+            }
+          ]
+        },
+        {
+          "id": "r3wdnm",
+          "name": "Chain Reaction",
+          "tier": 4,
+          "gate": 20,
+          "max": 3,
+          "ultimate": true,
+          "line": "Monsters you kill explode: every other monster takes {a}% of the dead one's max life. If that kills a monster, it explodes too.",
+          "needs": [],
+          "numbers": [
+            {
+              "ranks": [
+                5,
+                7,
+                10
+              ]
+            }
+          ]
+        },
+        {
+          "id": "1fi2jwo",
+          "name": "Meltdown",
+          "tier": 4,
+          "gate": 20,
+          "max": 3,
+          "ultimate": true,
+          "line": "Monsters that survive your first attack take {a}% more damage from you",
+          "needs": [],
+          "numbers": [
+            {
+              "ranks": [
+                15,
+                25,
+                35
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nsce74",
+          "name": "Molten Armor",
+          "tier": 4,
+          "gate": 20,
+          "max": 3,
+          "ultimate": true,
+          "line": "Every monster that attacks you, hit or miss, takes {a}% of your last attack as damage",
+          "needs": [],
+          "numbers": [
+            {
+              "ranks": [
+                5,
+                9,
+                13
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Chaos",
+      "skills": [
+        {
+          "id": "fiieen",
+          "name": "Wild Magic",
+          "tier": 1,
+          "gate": 0,
+          "max": 10,
+          "ultimate": false,
+          "line": "+{a}% Crit Chance, +{b}% Crit Damage. Each attack deals up to {c}% more damage, at random.",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 2
+            },
+            {
+              "per_rank": 1
+            },
+            {
+              "per_rank": 2,
+              "limit": 20
+            }
+          ]
+        },
+        {
+          "id": "wv1i5m",
+          "name": "Fortune's Favor",
+          "tier": 1,
+          "gate": 0,
+          "max": 5,
+          "ultimate": false,
+          "line": "+{a}% Gold, +{b}% Material Drops",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 5
+            },
+            {
+              "per_rank": 5
+            }
+          ]
+        },
+        {
+          "id": "19i2ftj",
+          "name": "Mind Spike",
+          "tier": 1,
+          "gate": 0,
+          "max": 5,
+          "ultimate": false,
+          "line": "+{a}% Focus Damage",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 1,
+              "limit": 20,
+              "shared": "focus_damage"
+            }
+          ]
+        },
+        {
+          "id": "qjokww",
+          "name": "Chaos Bolt",
+          "tier": 2,
+          "gate": 5,
+          "max": 5,
+          "ultimate": false,
+          "line": "+{a}% Crit Damage. 1 in 10 attacks is a Chaos Bolt: it deals {b}% more damage.",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 10
+            },
+            {
+              "per_rank": 12,
+              "limit": 120
+            }
+          ]
+        },
+        {
+          "id": "5h6pye",
+          "name": "Soul Harvest",
+          "tier": 2,
+          "gate": 5,
+          "max": 5,
+          "ultimate": false,
+          "line": "+{a} Life on Kill, +{b}% Ruby Drops, +{c}% Rune Drops",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 4
+            },
+            {
+              "per_rank": 3
+            },
+            {
+              "per_rank": 1
+            }
+          ]
+        },
+        {
+          "id": "1ptfsyn",
+          "name": "Reality Warp",
+          "tier": 3,
+          "gate": 10,
+          "max": 5,
+          "ultimate": false,
+          "line": "+{a}% Extra Hit Chance, +{b}% Boss Damage. A new monster has a {c}% chance to start at half health.",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 2
+            },
+            {
+              "per_rank": 5,
+              "shared": "boss_damage_bonus"
+            },
+            {
+              "per_rank": 1,
+              "limit": 15
+            }
+          ]
+        },
+        {
+          "id": "1d4ci4e",
+          "name": "Chaos Incarnate",
+          "tier": 3,
+          "gate": 10,
+          "max": 5,
+          "ultimate": false,
+          "line": "+{a}% Crit Chance, Extra Hit Chance and Double Damage Chance. An attack that crits, hits twice or more and deals double damage or more deals {b}% more damage.",
+          "needs": [],
+          "numbers": [
+            {
+              "per_rank": 2
+            },
+            {
+              "per_rank": 5,
+              "limit": 25
+            }
+          ]
+        },
+        {
+          "id": "1v3nxon",
+          "name": "Chaos Rift",
+          "tier": 4,
+          "gate": 20,
+          "max": 3,
+          "ultimate": true,
+          "line": "Every attack also hits one other monster for {a}% of its damage",
+          "needs": [],
+          "numbers": [
+            {
+              "ranks": [
+                13,
+                19,
+                25
+              ]
+            }
+          ]
+        },
+        {
+          "id": "1lxvo9b",
+          "name": "Critical Mass",
+          "tier": 4,
+          "gate": 20,
+          "max": 3,
+          "ultimate": true,
+          "line": "Your attacks always crit. Every 1% of crit chance above 100% gives {a}% crit damage.",
+          "needs": [],
+          "numbers": [
+            {
+              "ranks": [
+                0.5,
+                0.75,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "id": "1fke4ir",
+          "name": "Grand Harvest",
+          "tier": 4,
+          "gate": 20,
+          "max": 3,
+          "ultimate": true,
+          "line": "{a}% more gold and materials for each monster after the first in a group",
+          "needs": [],
+          "numbers": [
+            {
+              "ranks": [
+                4,
+                7,
+                10
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "id": "early-push",
+      "name": "Early Push (Lv 25 \u00b7 8 pts)",
+      "focus": "Destruction bridge \u2014 fastest single-target & ML stability",
+      "note": "Start Fire Infusion (6/10) to unlock Tier 2. Put remaining 2 points into Melting Point for DR/eHP while pushing ML, OR push Fire Infusion to 8/10 for raw clear speed.",
+      "ranks": {
+        "12hohl3": 6,
+        "q9p3ud": 2
+      }
+    },
+    {
+      "id": "pack-ramp",
+      "name": "Pack Ramp (ML150+ \u00b7 35 pts)",
+      "focus": "Destruction T3 + Chain Reaction ULT + Arcane splash",
+      "note": "Packs jump to 55% (up to 3 mobs) at ML150. Lock Fire Infusion + Burning Soul + Pyroclasm + Wildfire (5/5) + Chain Reaction (3/3), then splash Magic Blast (10/10) for Area Damage.",
+      "ranks": {
+        "12hohl3": 10,
+        "1fr2ke3": 5,
+        "1weho6k": 5,
+        "1ex82ax": 5,
+        "r3wdnm": 3,
+        "3kf7i7": 7
+      }
+    },
+    {
+      "id": "late-5pack",
+      "name": "5-Pack Farmer (ML300+ \u00b7 55 pts)",
+      "focus": "Dual-ULT pack shred (Chain Reaction + Arcane Nova)",
+      "note": "At ML300+, 85\u201395% of fights are up to 5 mobs. Pairs Destruction's Wildfire + Chain Reaction (3/3) with Arcane's Magic Blast + Unstable Energy (75% trigger) + Arcane Wave + Arcane Nova (3/3, +20% ADmg). Watch global 100% Area Damage cap!",
+      "ranks": {
+        "12hohl3": 10,
+        "1fr2ke3": 5,
+        "1weho6k": 5,
+        "1ex82ax": 5,
+        "r3wdnm": 3,
+        "3kf7i7": 10,
+        "2un9wc": 5,
+        "1jrpctx": 5,
+        "1sejj1v": 3,
+        "12xom0n": 4
+      }
+    },
+    {
+      "id": "crit-boss",
+      "name": "Crit-Overcap / Boss (55+ pts)",
+      "focus": "Critical Mass + Arcane Charge / Meltdown",
+      "note": "Once Crit Chance approaches/exceeds 100%, Chaos's Critical Mass (3/3) turns every 1% overcap into +1% Crit Damage. Pair with Wild Magic, Chaos Bolt, Chaos Incarnate, and Arcane Charge (3/3, every 3rd hit +120%) for Tower & Starbreaker.",
+      "ranks": {
+        "fiieen": 10,
+        "qjokww": 5,
+        "1ptfsyn": 5,
+        "1d4ci4e": 5,
+        "1lxvo9b": 3,
+        "12xom0n": 5,
+        "1a63rsb": 5,
+        "uzmq7z": 5,
+        "1ilsg4n": 3,
+        "12hohl3": 9
+      }
+    }
+  ],
+  "sections": [
+    {
+      "id": "overview",
+      "label": "Overview",
+      "html": "<ul><li><strong>Goal:</strong> Pure Season 3 Mage progression while protecting the daily <strong>Class Affinity</strong> streak (+1/day; switching class resets it).</li><li><strong>Why flat Might lies:</strong> Evaluate every gear, pet, rune, or Star Map swap across <strong>6 axes</strong>:<ol><li><strong>Single-Target eDPS</strong> (Boss / Tower / Starbreaker)</li><li><strong>Pack-Adjusted eDPS</strong> (2 / 3 / 5-target real <code>lines.monsters_per_fight</code>)</li><li><strong>HTK Breakpoints</strong> (<code>2-shot &rarr; 1-shot</code> = ~2&times; speed; <code>60% &rarr; 90% HP/hit</code> = zero speed gain)</li><li><strong>Survivability / Sustain</strong> (eHP, DR, dodge, LoH, LoK, bloodthirst)</li><li><strong>Economy Velocity</strong> (XP/hr, Gold/hr, Rubies/hr, Materials/hr)</li><li><strong>Waste Audit</strong> (capped stats, stance/pool mismatch, trap nodes)</li></ol></li><li><strong>Exact Server Damage Buckets</strong> (<code>attackDamageBreakdown</code>):<ul><li><code>Base = weapon + jewelryFlat + starFlat</code></li><li><code>Stage A = Base &times; (1 + additivePctSum)</code></li><li><code>Final = Stage A &times; multiplicativeProduct</code></li></ul></li><li><strong>Live <code>pool_split</code> progression:</strong> Lv 17 / ML 12\u201313 was <strong>76.81% Attack / 23.19% Pet</strong>; Lv 21 / ML 19 climbed to <strong>73.77% Attack / 26.23% Pet</strong>. Below <strong>30% pet share</strong>, pure <strong>Attack</strong> beats <strong>Harmony</strong> on the Star Map.</li></ul>"
+    },
+    {
+      "id": "current-meta",
+      "label": "Current Meta",
+      "html": "<ul><li><strong>Weapon Archetypes:</strong> Wand &amp; Book, or Grand Staff \u2014 compare on live <code>attackDamageBreakdown</code> + HTK breakpoints, never raw Might.</li><li><strong>Star Map (Ch. 1 &middot; Lv 25):</strong> Default pick is <strong>Steady Edge</strong> (<code>+15% AD</code>, zero penalty). Only dip into <code>Pauper's Oath</code> (<code>+25% AD / -13% Gold</code>) temporarily to crack a hard Tower wall \u2014 never park it for farming.</li><li><strong>Class Skills (Destruction Bridge):</strong> Anchor <code>Fire Infusion</code> (<code>6/10</code>) &rarr; unlock T2 &rarr; <code>Melting Point</code> for DR/eHP while pushing ML, or <code>Fire Infusion</code> (<code>8/10</code>) + <code>Combustion</code> (<code>1/5</code>) for pure clear speed.</li><li><strong>Confirmed Pet Evolution Jump:</strong> Evolving <strong>Crow (Rare, keen)</strong> with <code>kin_fury</code> + <code>kin_fang</code> lifted <code>attackDamage</code> <code>252\u2013323 &rarr; 262\u2013338 (+4.3%)</code>, <code>multiplicativeProduct</code> <code>1.5511 &rarr; 1.6154</code>, and <code>petDamageFinalAvg</code> <code>85.03 &rarr; 95.81 (+12.7%)</code>.</li><li><strong>Pack Scaling Rule:</strong> <strong>Area Damage</strong> is calculated <strong>BEFORE</strong> Focus Damage (each capped at <code>100%</code>). Equal-HP 5-pack <strong>Chain Reaction</strong> cascade adds <code>40%+30%+20%+10% = 100%</code> of one extra HP bar.</li></ul>"
+    },
+    {
+      "id": "alt-metas",
+      "label": "Possible Other Metas",
+      "html": "<ul><li><strong>Pet-Hybrid / Harmony Crossover (<code>&ge; 30%</code> Pet Share):</strong> Viable once T6 Legendary pet rolls (<code>+113% to +127% PD</code>), Guild Hall flat pet bonuses (<code>+35/+50</code>), and evolutions push <code>pool_split.pet &ge; 30%</code>. Always check <code>POST /api/constellations/preview</code> before flipping.</li><li><strong>Destruction T3 Pack Farmer (<code>Wildfire</code> + <code>Chain Reaction</code>):</strong> Stacks <code>+1%/rank</code> per other mob with equal-HP cascade math for 3-pack and 5-pack XP/hr &amp; Gold/hr.</li><li><strong>Arcane Crit-Overcap (<code>Critical Mass</code>):</strong> Turns every <code>1%</code> Crit Chance above <code>100%</code> into <code>0.5 / 0.75 / 1.0%</code> Crit Damage. Strongest once Ch. 40+ Star Map CC stars scale high.</li></ul>"
+    },
+    {
+      "id": "tips-secrets",
+      "label": "Tips, Tricks & Secrets",
+      "html": "<ul><li><strong>One-Shot Breakpoints Beat Raw %:</strong> A <code>+6%</code> hit flipping <code>2-shot &rarr; 1-shot</code> doubles real speed \u2014 a <code>+20%</code> hit leaving mobs at <code>5% HP</code> gives zero speed gain.</li><li><strong>Play vs. Observe Split:</strong> Use Chrome PWA for zero-stutter AFK farming; use <strong>AetherLens</strong> when swapping gear, evolving pets, or exporting captures.</li><li><strong>Forge Smart:</strong> <code>GET /api/forge/options</code> exposes <code>failure_chance</code>, <code>pity_counter</code>, and <code>fail_refund_pct: 0.3</code> across all 11 tracks \u2014 rank upgrades by eDPS/eHP gain per net expected cost.</li><li><strong>Free Preview Checks:</strong> <code>/api/constellations/preview</code> returns exact <code>pool_split</code> and <code>lines.monsters_per_fight</code> before spending respec gold.</li><li><strong>Economy Multipliers Stack:</strong> <code>killRewardBonuses</code> separates <code>added</code> and <code>onTop</code> multiplicative layers \u2014 prioritize <code>onTop</code> for XP/Gold farming.</li><li><strong>Respec Ruby Cliffs:</strong> 1 Ruby/pt at ML 1\u201349, <strong>2 Rubies/pt at ML 50+</strong>, <strong>3 Rubies/pt at ML 100+</strong> (based on highest ML reached). Plan pivots right before ML 50 and ML 100!</li></ul>"
+    },
+    {
+      "id": "avoid",
+      "label": "Things to Avoid",
+      "html": "<ul><li><strong>Bargain Star Map Nodes for Farming:</strong> <code>Blind Zeal</code> (<code>-10% XP</code>) and <code>Pauper's Oath</code> (<code>-13% Gold</code>) apply penalties across <strong>all crossings</strong>.</li><li><strong>Harmony Below 30% Pet Share:</strong> Loses net eDPS against pure Attack nodes.</li><li><strong>Wasted / Capped Stats:</strong> <code>area_damage &gt; 100%</code>, or <code>crit_chance &gt; 100%</code> without <code>Critical Mass</code>.</li><li><strong>Cold Blood / Heavy Hand:</strong> Net-negative traps vs free <code>Steady Edge</code> once your Crit Damage or Double Damage is high.</li><li><strong>Early T1 Respec Taxes:</strong> Don't burn rubies shuffling T1 points unless unlocking T2/T3 breakpoints.</li><li><strong>Blindly Trusting Might:</strong> Higher Might regularly hides lost one-shot breakpoints, lower XP/hr, or worse eHP.</li></ul>"
+    },
+    {
+      "id": "math-formulas",
+      "label": "Stat, Item & Math Formula Breakdown",
+      "html": "<ul><li><strong>How Different Stat %s Produce the Same DPS (Diminishing Returns!):</strong> Every stat lives in its own multiplicative bucket, so adding <code>+&Delta;x</code> to a bucket already at <code>B</code> gives a relative DPS gain of <code>(B + &Delta;x) / B &minus; 1</code>.<ul><li><strong>Additive AD%:</strong> <code>&Delta;DPS% = &Delta;AD% / (100% + current_AD%)</code></li><li><strong>Double Damage% (DD):</strong> <code>&Delta;DPS% = &Delta;DD% / (100% + current_DD%)</code></li><li><strong>Extra Hit% (EH):</strong> <code>&Delta;DPS% = &Delta;EH% / (100% + current_EH%)</code></li><li><strong>Crit Chance / Crit Dmg:</strong> <code>CritMult = 1 + CC &times; CD</code> \u2014 raising <code>CD</code> when <code>CC = 38%</code> is only <code>38%</code> as efficient as raising a flat multiplier!</li><li><strong>Pet Damage%:</strong> Diluted by Pet share <code>p</code>: <code>&Delta;TotalDPS% = p &times; &Delta;Pet% / (100% + current_Pet%)</code></li></ul></li><li><strong>Primary Stat Ratios (Live Verified):</strong> <code>STR</code>: <code>+0.75%</code> physical dmg &amp; <code>+0.50%</code> max HP per STR. <code>DEX</code>: <code>+0.05%</code> dodge &amp; <code>+0.10%</code> pet dmg per DEX. <code>INT</code>: <code>+0.20%</code> DD per INT, plus AD% &amp; PD%.</li><li><strong>Harmony vs Pure Attack Crossover:</strong> Pure face = <code>g</code> (<code>15%</code> steady / <code>25%</code> oath); Harmony = <code>0.7g</code> to both AD and PD. Pure AD wins when <code>Pet Share &lt; 30.0%</code>; Harmony wins at <code>30%\u201370%</code>; Pure PD wins <code>&gt; 70%</code>.</li><li><strong>Pack Math:</strong> Primary = <code>preFocus &times; (1 + Focus%)</code>. Splash per other mob = <code>preFocus &times; Area%</code> (Area calculated <strong>before</strong> Focus, cap <code>100%</code>). Equal-HP 5-pack Chain Reaction = <code>40% + 30% + 20% + 10% = 100%</code> extra HP bar.</li><li><strong>Survivability &amp; HTK:</strong> <code>eHP = maxHP / (1 &minus; DR)</code> &middot; <code>HTK = ceil(monsterHP / expectedHit)</code>.</li><li><strong>Gear / Affix / Socket Checklist:</strong> Wand &amp; Book vs Grand Staff on net eDPS + HTK; <code>+2 All Class Skills</code> helmets; T6 Legendary pet/CC/CD/DD/DH rolls; drop bonuses (<code>Elemental Surge</code>, <code>Relentless</code>, <code>Devastating</code>, <code>Fierce</code>); <code>Amber / Garnet / Jade / Lapis</code> sockets.</li></ul>"
+    }
+  ]
+}

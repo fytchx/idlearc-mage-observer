@@ -7,7 +7,6 @@ import android.view.View
 import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.WebView
-import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
@@ -16,7 +15,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
@@ -54,16 +52,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         WebViewConfigurator.configure(this, webView)
-        WebViewConfigurator.refreshOverlayAsync(this)
 
-        // Event-driven UI updates (zero 1-second JS polling overhead!)
-        bridge = ObserverBridge(this, webView) { monitoring, events, diffs, lastNote ->
-            applyStatus(monitoring, events, diffs, lastNote)
+        bridge = ObserverBridge(this, webView) { monitoring, events, shapes, lastNote ->
+            applyStatus(monitoring, events, shapes, lastNote)
         }
         bridge.attach()
 
         btnMonitor.setOnClickListener { evalUi("toggleMonitor") }
-        findViewById<View>(R.id.btn_diffs).setOnClickListener { showDiffsDialog() }
         findViewById<View>(R.id.btn_export).setOnClickListener { evalUi("exportAndCopy") }
         btnScreen.setOnClickListener {
             keepScreenOn = !keepScreenOn
@@ -83,7 +78,7 @@ class MainActivity : AppCompatActivity() {
             override fun handleOnBackPressed() {
                 AlertDialog.Builder(this@MainActivity)
                     .setTitle("Exit AetherLens?")
-                    .setMessage("Export first if you have unsaved session data.")
+                    .setMessage("Export first if you have unsaved capture data.")
                     .setPositiveButton("Exit") { _, _ -> finish() }
                     .setNegativeButton("Stay", null)
                     .show()
@@ -106,15 +101,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun applyStatus(monitoring: Boolean, events: Int, diffs: Int, lastNote: String) {
+    private fun applyStatus(monitoring: Boolean, events: Int, shapes: Int, lastNote: String) {
         if (monitoring) {
             setDotColor("#34d399")
-            statusText.text = "REC · $events" + if (diffs > 0) " · $diffs Δ" else ""
+            statusText.text = "REC · $events" + if (shapes > 0) " · ${shapes}s" else ""
             btnMonitor.text = "Stop"
             btnMonitor.setBackgroundResource(R.drawable.btn_bg_crimson)
             btnMonitor.setTextColor(Color.parseColor("#fecaca"))
         } else {
-            setDotColor(if (lastNote.startsWith("COPIED")) "#34d399" else "#8b5cf6")
+            setDotColor(if (lastNote.startsWith("SAVED") || lastNote.startsWith("EXPORTED")) "#34d399" else "#8b5cf6")
             statusText.text = when {
                 lastNote.isNotBlank() -> lastNote
                 events > 0 -> "READY · $events"
@@ -128,35 +123,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun evalUi(method: String) {
         webView.evaluateJavascript(
-            "(function(){var u=window.__idlearcMageObserverUI;if(u&&u.$method){u.$method();return true;}return false;})()",
+            "(function(){var u=window.__aetherLensCollectorUI;if(u&&u.$method){u.$method();return true;}return false;})()",
             null
         )
-    }
-
-    private fun showDiffsDialog() {
-        webView.evaluateJavascript(
-            "(function(){var u=window.__idlearcMageObserverUI;return u&&u.getSummaryReport?u.getSummaryReport():'';})()"
-        ) { raw ->
-            val text = if (raw.isNullOrBlank() || raw == "null") {
-                "Monitor not initialized yet."
-            } else {
-                runCatching { JSONObject("{\"v\":$raw}").getString("v") }.getOrDefault(raw)
-            }
-            val tv = TextView(this).apply {
-                this.text = text
-                setTextColor(Color.parseColor("#eeeaf6"))
-                setBackgroundColor(Color.parseColor("#0c0918"))
-                textSize = 12f
-                setPadding(36, 28, 36, 28)
-                typeface = android.graphics.Typeface.MONOSPACE
-            }
-            val scroll = ScrollView(this).apply { addView(tv) }
-            AlertDialog.Builder(this)
-                .setTitle("AetherLens · Live Telemetry")
-                .setView(scroll)
-                .setPositiveButton("Close", null)
-                .show()
-        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

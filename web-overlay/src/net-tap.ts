@@ -1,37 +1,43 @@
-import type { RawTelemetryEvent } from './adapters/adapter.interface';
-import { sanitize } from './sanitize';
+import { isAllowedHttpsOrigin, isAllowedWsOrigin, sanitize } from './sanitize';
 
-const STATIC_EXT_RE =
-  /\.(wasm|js|css|png|jpe?g|webp|gif|svg|woff2?|ttf|mp3|ogg|map)(\?|$)/i;
-const SKIP_HOST_RE =
-  /(gstatic\.com|googleapis\.com|google-analytics|googletagmanager|fonts\.)/i;
+export interface RawCaptureEvent {
+  t: number;
+  kind: 'fetch' | 'xhr' | 'ws_in';
+  method?: string;
+  src: string;
+  status?: number;
+  bytes: number;
+  payloadType: 'json' | 'text' | 'empty';
+  data: unknown;
+}
+
+const STATIC_EXT_RE = /\.(wasm|js|css|png|jpe?g|webp|gif|svg|woff2?|ttf|mp3|ogg|map)(\?|$)/i;
 const SKIP_PATH_RE = /\/api\/(chat\/|guilds\/\d+\/chat|raids\/\d+\/chat)/i;
-const CONTENT_TYPE_RE = /(json|text|octet-stream|msgpack|protobuf)/i;
+const PUSHER_WS_RE = /wss:\/\/ws\.idlearc\.com\/app\/JYEHc9aDLe/i;
 
-function shouldSkipUrl(rawUrl: string): boolean {
-  if (!rawUrl) return true;
-  if (STATIC_EXT_RE.test(rawUrl)) return true;
-  if (SKIP_HOST_RE.test(rawUrl) || SKIP_PATH_RE.test(rawUrl)) return true;
-  return false;
+function shouldCaptureHttp(rawUrl: string): boolean {
+  if (!rawUrl || STATIC_EXT_RE.test(rawUrl) || SKIP_PATH_RE.test(rawUrl)) return false;
+  if (!isAllowedHttpsOrigin(rawUrl)) return false;
+  return rawUrl.includes('/api/');
 }
 
-function bytesToHexPreview(buf: ArrayBuffer, maxBytes = 32): string {
-  const view = new Uint8Array(buf, 0, Math.min(buf.byteLength, maxBytes));
-  const hex = Array.from(view, (b) => b.toString(16).padStart(2, '0')).join(' ');
-  return `HEX(${buf.byteLength}B): ${hex}`;
+function shouldCaptureWs(rawUrl: string): boolean {
+  if (!rawUrl) return false;
+  if (PUSHER_WS_RE.test(rawUrl)) return true;
+  return isAllowedWsOrigin(rawUrl);
 }
 
-function decodeTextPayload(text: string): { payloadType: 'json' | 'text' | 'empty'; data: unknown } {
+function decodeJson(text: string): { payloadType: 'json' | 'text' | 'empty'; data: unknown } | null {
   const trimmed = text.trim();
   if (!trimmed) return { payloadType: 'empty', data: null };
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     try {
       return { payloadType: 'json', data: sanitize(JSON.parse(trimmed)) };
     } catch {
-      // Fall through to bounded text snippet.
+      return null;
     }
   }
-  return { payloadType: 'text', data: sanitize(trimmed) };
+  return null;
 }
 
 export interface NetTapHandle {
@@ -41,7 +47,7 @@ export interface NetTapHandle {
 }
 
 export function installNetTap(
-  onEvent: (ev: RawTelemetryEvent) => void,
+  onEvent: (ev: RawCaptureEvent) => void,
   options: { startPaused?: boolean } = {}
 ): NetTapHandle {
   let paused = options.startPaused ?? true;
@@ -53,27 +59,22 @@ export function installNetTap(
   const OrigWS = window.WebSocket;
   const xhrMeta = new WeakMap<XMLHttpRequest, { method: string; url: string }>();
 
-  const emit = (ev: RawTelemetryEvent) => {
+  const emit = (ev: RawCaptureEvent) => {
     if (paused || detached) return;
     try {
       onEvent(ev);
     } catch {
-      // Never disturb host game execution.
+      // Never interfere with the host game client.
     }
   };
 
-  // 1. Passive fetch tee
+  // 1. Passive fetch tee (response.clone())
   window.fetch = function (input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     const promise = origFetch.call(this, input, init);
     if (paused || detached) return promise;
 
-    const urlStr =
-      typeof input === 'string'
-        ? input
-        : input instanceof URL
-          ? input.href
-          : input.url;
-    if (shouldSkipUrl(urlStr)) return promise;
+    const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (!shouldCaptureHttp(urlStr)) return promise;
 
     const method = (init?.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
 
@@ -81,7 +82,7 @@ export function installNetTap(
       (res) => {
         if (paused || detached) return;
         const ct = res.headers.get('content-type') || '';
-        if (ct && !CONTENT_TYPE_RE.test(ct)) return;
+        if (ct && !/json|text/i.test(ct)) return;
         let cloned: Response;
         try {
           cloned = res.clone();
@@ -90,42 +91,23 @@ export function installNetTap(
         }
         queueMicrotask(() => {
           if (paused || detached) return;
-          if (/octet-stream|msgpack|protobuf/i.test(ct)) {
-            cloned
-              .arrayBuffer()
-              .then((buf) =>
-                emit({
-                  t: Date.now(),
-                  kind: 'fetch',
-                  src: urlStr,
-                  method,
-                  status: res.status,
-                  contentType: ct,
-                  payloadType: 'binary',
-                  bytes: buf.byteLength,
-                  data: bytesToHexPreview(buf),
-                })
-              )
-              .catch(() => {});
-          } else {
-            cloned
-              .text()
-              .then((txt) => {
-                const { payloadType, data } = decodeTextPayload(txt);
-                emit({
-                  t: Date.now(),
-                  kind: 'fetch',
-                  src: urlStr,
-                  method,
-                  status: res.status,
-                  contentType: ct,
-                  payloadType,
-                  bytes: txt.length,
-                  data,
-                });
-              })
-              .catch(() => {});
-          }
+          cloned
+            .text()
+            .then((txt) => {
+              const decoded = decodeJson(txt);
+              if (!decoded) return;
+              emit({
+                t: Date.now(),
+                kind: 'fetch',
+                method,
+                src: urlStr,
+                status: res.status,
+                bytes: txt.length,
+                payloadType: decoded.payloadType,
+                data: decoded.data,
+              });
+            })
+            .catch(() => {});
         });
       },
       () => {}
@@ -134,7 +116,7 @@ export function installNetTap(
     return promise;
   };
 
-  // 2. Passive XMLHttpRequest tee
+  // 2. Passive XMLHttpRequest tee ({ once: true } load listener)
   XMLHttpRequest.prototype.open = function (
     this: XMLHttpRequest,
     method: string,
@@ -152,57 +134,43 @@ export function installNetTap(
     body?: Document | XMLHttpRequestBodyInit | null
   ): void {
     const meta = xhrMeta.get(this);
-    if (!paused && !detached && meta && !shouldSkipUrl(meta.url)) {
+    if (!paused && !detached && meta && shouldCaptureHttp(meta.url)) {
       this.addEventListener(
         'load',
         () => {
           if (paused || detached) return;
           queueMicrotask(() => {
             if (paused || detached) return;
-            const ct = this.getResponseHeader('content-type') || '';
             try {
-              if (this.responseType === 'arraybuffer' && this.response instanceof ArrayBuffer) {
+              if (this.responseType === 'json' && this.response !== null) {
+                const rawStr = JSON.stringify(this.response);
                 emit({
                   t: Date.now(),
                   kind: 'xhr',
-                  src: meta.url,
                   method: meta.method,
-                  status: this.status,
-                  contentType: ct,
-                  payloadType: 'binary',
-                  bytes: this.response.byteLength,
-                  data: bytesToHexPreview(this.response),
-                });
-              } else if (this.responseType === 'json' && this.response !== null) {
-                const serialized = JSON.stringify(this.response);
-                emit({
-                  t: Date.now(),
-                  kind: 'xhr',
                   src: meta.url,
-                  method: meta.method,
                   status: this.status,
-                  contentType: ct,
+                  bytes: rawStr.length,
                   payloadType: 'json',
-                  bytes: serialized.length,
                   data: sanitize(this.response),
                 });
               } else if (this.responseType === '' || this.responseType === 'text') {
                 const txt = this.responseText || '';
-                const { payloadType, data } = decodeTextPayload(txt);
+                const decoded = decodeJson(txt);
+                if (!decoded) return;
                 emit({
                   t: Date.now(),
                   kind: 'xhr',
-                  src: meta.url,
                   method: meta.method,
+                  src: meta.url,
                   status: this.status,
-                  contentType: ct,
-                  payloadType,
                   bytes: txt.length,
-                  data,
+                  payloadType: decoded.payloadType,
+                  data: decoded.data,
                 });
               }
             } catch {
-              // Ignore unreadable response states.
+              // Ignore unreadable XHR state.
             }
           });
         },
@@ -212,67 +180,34 @@ export function installNetTap(
     return origXhrSend.call(this, body);
   };
 
-  // 3. Passive WebSocket Proxy (always wraps before Flutter boots; emits only when not paused)
+  // 3. Passive WebSocket Proxy (incoming Pusher JSON only)
   if (typeof OrigWS === 'function') {
-    const proxiedWS = new Proxy(OrigWS, {
+    window.WebSocket = new Proxy(OrigWS, {
       construct(target, args, newTarget) {
         const ws: WebSocket = Reflect.construct(target, args, newTarget);
         const wsUrl = String(args[0] ?? '');
 
-        if (!shouldSkipUrl(wsUrl)) {
+        if (shouldCaptureWs(wsUrl)) {
           ws.addEventListener('message', (ev: MessageEvent) => {
-            if (paused || detached) return;
+            if (paused || detached || typeof ev.data !== 'string') return;
             const raw = ev.data;
-            if (typeof raw === 'string') {
-              queueMicrotask(() => {
-                const { payloadType, data } = decodeTextPayload(raw);
-                emit({
-                  t: Date.now(),
-                  kind: 'ws_in',
-                  src: wsUrl,
-                  payloadType,
-                  bytes: raw.length,
-                  data,
-                });
+            queueMicrotask(() => {
+              const decoded = decodeJson(raw);
+              if (!decoded || decoded.payloadType !== 'json') return;
+              emit({
+                t: Date.now(),
+                kind: 'ws_in',
+                src: wsUrl,
+                bytes: raw.length,
+                payloadType: 'json',
+                data: decoded.data,
               });
-            } else if (raw instanceof ArrayBuffer) {
-              const preview = bytesToHexPreview(raw);
-              const size = raw.byteLength;
-              queueMicrotask(() => {
-                emit({
-                  t: Date.now(),
-                  kind: 'ws_in',
-                  src: wsUrl,
-                  payloadType: 'binary',
-                  bytes: size,
-                  data: preview,
-                });
-              });
-            } else if (raw instanceof Blob) {
-              const size = raw.size;
-              raw
-                .slice(0, 32)
-                .arrayBuffer()
-                .then((buf) => {
-                  const hex = Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join(' ');
-                  emit({
-                    t: Date.now(),
-                    kind: 'ws_in',
-                    src: wsUrl,
-                    payloadType: 'binary',
-                    bytes: size,
-                    data: `HEX(${size}B): ${hex}`,
-                  });
-                })
-                .catch(() => {});
-            }
+            });
           });
         }
-
         return ws;
       },
     });
-    window.WebSocket = proxiedWS;
   }
 
   return {

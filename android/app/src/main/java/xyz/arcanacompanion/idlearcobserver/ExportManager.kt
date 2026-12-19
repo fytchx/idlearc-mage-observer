@@ -10,14 +10,14 @@ import androidx.core.content.FileProvider
 import java.io.File
 
 object ExportManager {
-    private const val SUB_DIR = "Download/AetherLens/"
+    private const val SUB_DIR = "Download/IdleArcObserver/"
 
     fun sanitizeFilename(raw: String): String {
         val cleaned = raw
             .replace(Regex("[^a-zA-Z0-9._-]"), "_")
             .replace(Regex("\\.{2,}"), ".")
             .take(120)
-        return cleaned.ifBlank { "aetherlens-export.json" }
+        return cleaned.ifBlank { "aetherlens-collector.json" }
     }
 
     fun saveExport(context: Context, rawFilename: String, mime: String, content: String): Result<String> {

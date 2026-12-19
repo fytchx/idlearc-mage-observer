@@ -20,7 +20,7 @@
     <LinearLayout
         android:id="@+id/observer_bar"
         android:layout_width="match_parent"
-        android:layout_height="40dp"
+        android:layout_height="38dp"
         android:background="#0c0918"
         android:gravity="center_vertical"
         android:orientation="horizontal"
@@ -29,8 +29,8 @@
 
         <View
             android:id="@+id/status_dot"
-            android:layout_width="9dp"
-            android:layout_height="9dp"
+            android:layout_width="8dp"
+            android:layout_height="8dp"
             android:background="@drawable/dot_circle" />
 
         <TextView
@@ -49,7 +49,7 @@
         <TextView
             android:id="@+id/btn_monitor"
             android:layout_width="wrap_content"
-            android:layout_height="27dp"
+            android:layout_height="26dp"
             android:layout_marginEnd="4dp"
             android:background="@drawable/btn_bg_violet"
             android:gravity="center"
@@ -61,23 +61,9 @@
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/btn_diffs"
-            android:layout_width="wrap_content"
-            android:layout_height="27dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/btn_bg_dark"
-            android:gravity="center"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:text="Diffs"
-            android:textColor="#c4b5fd"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-
-        <TextView
             android:id="@+id/btn_export"
             android:layout_width="wrap_content"
-            android:layout_height="27dp"
+            android:layout_height="26dp"
             android:layout_marginEnd="4dp"
             android:background="@drawable/btn_bg_emerald"
             android:gravity="center"
@@ -91,12 +77,12 @@
         <TextView
             android:id="@+id/btn_screen"
             android:layout_width="wrap_content"
-            android:layout_height="27dp"
+            android:layout_height="26dp"
             android:layout_marginEnd="4dp"
             android:background="@drawable/btn_bg_dark"
             android:gravity="center"
-            android:paddingStart="7dp"
-            android:paddingEnd="7dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:text="Awake"
             android:textColor="#a49cb8"
             android:textSize="11sp"
@@ -105,11 +91,11 @@
         <TextView
             android:id="@+id/btn_reset"
             android:layout_width="wrap_content"
-            android:layout_height="27dp"
+            android:layout_height="26dp"
             android:background="@drawable/btn_bg_dark"
             android:gravity="center"
-            android:paddingStart="7dp"
-            android:paddingEnd="7dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:text="Reset"
             android:textColor="#fca5a5"
             android:textSize="11sp"

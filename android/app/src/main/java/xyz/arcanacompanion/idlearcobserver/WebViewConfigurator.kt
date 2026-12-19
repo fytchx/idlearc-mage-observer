@@ -10,39 +10,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 object WebViewConfigurator {
     private val ALLOWED_ORIGINS = setOf("https://idlearc.com", "https://*.idlearc.com")
-    private const val OTA_URL =
-        "https://raw.githubusercontent.com/fytchx/idlearc-mage-observer/main/android/app/src/main/assets/observer.js"
-
-    private fun cachedOverlayFile(context: Context): File = File(context.filesDir, "observer.js")
-
-    /**
-     * Silently pulls the latest compiled observer.js in the background so future
-     * JS/engine updates apply on next launch without rebuilding or reinstalling the APK.
-     */
-    fun refreshOverlayAsync(context: Context) {
-        Thread {
-            runCatching {
-                val conn = (URL(OTA_URL).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 4000
-                    readTimeout = 4000
-                    setRequestProperty("Cache-Control", "no-cache")
-                }
-                if (conn.responseCode == 200) {
-                    val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    if (body.length > 1000 && body.contains("__idlearcMageObserverUI")) {
-                        cachedOverlayFile(context).writeText(body, Charsets.UTF_8)
-                    }
-                }
-                conn.disconnect()
-            }
-        }.start()
-    }
 
     @SuppressLint("SetJavaScriptEnabled")
     fun configure(context: Context, webView: WebView) {
@@ -76,20 +46,15 @@ object WebViewConfigurator {
                 if (isTarget) return false
                 if (uri.scheme.equals("https", ignoreCase = true)) {
                     ExternalLinks.openHttps(context, uri.toString())
-                    return true
                 }
                 return true
             }
         }
 
+        // Load bundled collector script only (zero OTA updater / zero external network calls).
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            val cached = cachedOverlayFile(context)
             val script = runCatching {
-                if (cached.exists() && cached.length() > 1000) {
-                    cached.readText(Charsets.UTF_8)
-                } else {
-                    context.assets.open("observer.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
-                }
+                context.assets.open("observer.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
             }.getOrNull()
             if (!script.isNullOrBlank()) {
                 WebViewCompat.addDocumentStartJavaScript(webView, script, ALLOWED_ORIGINS)

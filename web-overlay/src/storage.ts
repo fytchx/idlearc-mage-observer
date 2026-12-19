@@ -1,204 +1,133 @@
-import type { RawTelemetryEvent } from './adapters/adapter.interface';
-import type { HighWaterMarks, SnapshotDiff } from '../../engine/src/types';
-import { sanitize } from './sanitize';
+import type { CatalogEntry, SnapshotRecord } from './collector';
 
-const DB_NAME = 'idlearc_observer_db';
-const DB_VERSION = 2;
-const MAX_RAW_EVENTS = 400;
-const MAX_BUILD_DIFFS = 150;
+const DB_NAME = 'aetherlens_collector_v1';
+const DB_VERSION = 1;
+const STORE_CATALOG = 'catalog';
+const STORE_SNAPSHOTS = 'snapshots';
+const BASELINE_KEY = 'aetherlens_collector_baseline_v1';
 
-export interface StoredRawEvent {
-  id?: number;
-  t: number;
-  kind: RawTelemetryEvent['kind'];
-  src: string;
-  bytes: number;
-  data: unknown;
-}
+const FLUSH_INTERVAL_MS = 5000;
+const FLUSH_BATCH_CAP = 25;
 
-const STORES = [
-  'raw_events',
-  'rollups_1m',
-  'builds',
-  'build_diffs',
-  'high_water_marks',
-  'experiments',
-  'calibration',
-  'wiki_observations',
-  'alerts_log',
-] as const;
+/**
+ * Throttled IndexedDB batch writer for collector state + localStorage baseline
+ * for detecting new/changed keys across exports.
+ */
+export class CollectorStorage {
+  private dbPromise: Promise<IDBDatabase | null>;
+  private pendingCatalog = new Map<string, CatalogEntry>();
+  private pendingSnapshots: SnapshotRecord[] = [];
+  private timer: number | null = null;
 
-export class ObserverStorage {
-  private dbPromise: Promise<IDBDatabase> | null = null;
-  private rawCount = 0;
-
-  private open(): Promise<IDBDatabase> {
-    if (this.dbPromise) return this.dbPromise;
-    this.dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains('raw_events')) {
-          db.createObjectStore('raw_events', { keyPath: 'id', autoIncrement: true });
-        }
-        if (!db.objectStoreNames.contains('rollups_1m')) {
-          db.createObjectStore('rollups_1m', { keyPath: 'minuteTs' });
-        }
-        if (!db.objectStoreNames.contains('builds')) {
-          db.createObjectStore('builds', { keyPath: 'id' });
-        }
-        if (!db.objectStoreNames.contains('build_diffs')) {
-          db.createObjectStore('build_diffs', { keyPath: 'id' });
-        }
-        if (!db.objectStoreNames.contains('high_water_marks')) {
-          db.createObjectStore('high_water_marks', { keyPath: 'id' });
-        }
-        if (!db.objectStoreNames.contains('experiments')) {
-          db.createObjectStore('experiments', { keyPath: 'id' });
-        }
-        if (!db.objectStoreNames.contains('calibration')) {
-          db.createObjectStore('calibration', { keyPath: 'id' });
-        }
-        if (!db.objectStoreNames.contains('wiki_observations')) {
-          db.createObjectStore('wiki_observations', { keyPath: 'key' });
-        }
-        if (!db.objectStoreNames.contains('alerts_log')) {
-          db.createObjectStore('alerts_log', { keyPath: 'id', autoIncrement: true });
-        }
-      };
-      req.onsuccess = () => {
-        const db = req.result;
-        try {
-          const tx = db.transaction('raw_events', 'readonly');
-          const cReq = tx.objectStore('raw_events').count();
-          cReq.onsuccess = () => {
-            this.rawCount = cReq.result || 0;
-          };
-        } catch {
-          // Ignore count failure on open.
-        }
-        resolve(db);
-      };
-      req.onerror = () => reject(req.error);
-    });
-    return this.dbPromise;
+  constructor() {
+    this.dbPromise = this.openDb();
   }
 
-  async appendRaw(ev: RawTelemetryEvent): Promise<void> {
-    try {
-      const db = await this.open();
-      const record: StoredRawEvent = {
-        t: ev.t,
-        kind: ev.kind,
-        src: ev.src,
-        bytes: ev.bytes,
-        data: sanitize(ev.data),
-      };
-      await new Promise<void>((resolve) => {
-        const tx = db.transaction('raw_events', 'readwrite');
-        const store = tx.objectStore('raw_events');
-        store.add(record);
-        this.rawCount++;
-        if (this.rawCount > MAX_RAW_EVENTS) {
-          const toDelete = this.rawCount - MAX_RAW_EVENTS;
-          let removed = 0;
-          const curReq = store.openCursor();
-          curReq.onsuccess = () => {
-            const cur = curReq.result;
-            if (cur && removed < toDelete) {
-              cur.delete();
-              removed++;
-              this.rawCount--;
-              cur.continue();
-            }
-          };
-        }
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-      });
-    } catch {
-      // Never break gameplay on storage failure.
-    }
-  }
-
-  async appendDiff(diff: SnapshotDiff): Promise<void> {
-    try {
-      const db = await this.open();
-      await new Promise<void>((resolve) => {
-        const tx = db.transaction('build_diffs', 'readwrite');
-        const store = tx.objectStore('build_diffs');
-        store.put(sanitize(diff));
-        const countReq = store.count();
-        countReq.onsuccess = () => {
-          if (countReq.result > MAX_BUILD_DIFFS) {
-            const toDelete = countReq.result - MAX_BUILD_DIFFS;
-            let removed = 0;
-            const curReq = store.openCursor();
-            curReq.onsuccess = () => {
-              const cur = curReq.result;
-              if (cur && removed < toDelete) {
-                cur.delete();
-                removed++;
-                cur.continue();
-              }
-            };
+  private openDb(): Promise<IDBDatabase | null> {
+    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+    return new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(STORE_CATALOG)) {
+            db.createObjectStore(STORE_CATALOG, { keyPath: 'key' });
+          }
+          if (!db.objectStoreNames.contains(STORE_SNAPSHOTS)) {
+            db.createObjectStore(STORE_SNAPSHOTS, { autoIncrement: true });
           }
         };
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-      });
-    } catch {
-      // Ignore storage errors.
-    }
-  }
-
-  async saveHighWaterMarks(marks: HighWaterMarks): Promise<void> {
-    try {
-      const db = await this.open();
-      await new Promise<void>((resolve) => {
-        const tx = db.transaction('high_water_marks', 'readwrite');
-        tx.objectStore('high_water_marks').put({ id: 'active', marks: sanitize(marks) });
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-      });
-    } catch {
-      // Ignore storage errors.
-    }
-  }
-
-  async loadHighWaterMarks(): Promise<HighWaterMarks | null> {
-    try {
-      const db = await this.open();
-      return await new Promise<HighWaterMarks | null>((resolve) => {
-        const tx = db.transaction('high_water_marks', 'readonly');
-        const req = tx.objectStore('high_water_marks').get('active');
-        req.onsuccess = () => resolve((req.result?.marks as HighWaterMarks) || null);
+        req.onsuccess = () => resolve(req.result);
         req.onerror = () => resolve(null);
-      });
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  enqueue(catalogEntries: CatalogEntry[], snapshot?: SnapshotRecord): void {
+    for (const entry of catalogEntries) {
+      this.pendingCatalog.set(entry.key, entry);
+    }
+    if (snapshot) {
+      this.pendingSnapshots.push(snapshot);
+    }
+
+    if (this.pendingCatalog.size + this.pendingSnapshots.length >= FLUSH_BATCH_CAP) {
+      void this.flush();
+      return;
+    }
+
+    if (this.timer === null && typeof window !== 'undefined') {
+      this.timer = window.setTimeout(() => {
+        this.timer = null;
+        void this.flush();
+      }, FLUSH_INTERVAL_MS);
+    }
+  }
+
+  async flush(): Promise<void> {
+    if (this.timer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.timer);
+      this.timer = null;
+    }
+    if (this.pendingCatalog.size === 0 && this.pendingSnapshots.length === 0) return;
+
+    const db = await this.dbPromise;
+    const catBatch = [...this.pendingCatalog.values()];
+    const snapBatch = [...this.pendingSnapshots];
+    this.pendingCatalog.clear();
+    this.pendingSnapshots = [];
+
+    if (!db) return;
+    await new Promise<void>((resolve) => {
+      try {
+        const tx = db.transaction([STORE_CATALOG, STORE_SNAPSHOTS], 'readwrite');
+        const catStore = tx.objectStore(STORE_CATALOG);
+        for (const c of catBatch) catStore.put(c);
+        const snapStore = tx.objectStore(STORE_SNAPSHOTS);
+        for (const s of snapBatch) snapStore.add(s);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch {
+        resolve();
+      }
+    });
+  }
+
+  async clear(): Promise<void> {
+    this.pendingCatalog.clear();
+    this.pendingSnapshots = [];
+    const db = await this.dbPromise;
+    if (!db) return;
+    await new Promise<void>((resolve) => {
+      try {
+        const tx = db.transaction([STORE_CATALOG, STORE_SNAPSHOTS], 'readwrite');
+        tx.objectStore(STORE_CATALOG).clear();
+        tx.objectStore(STORE_SNAPSHOTS).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch {
+        resolve();
+      }
+    });
+  }
+
+  loadBaseline(): Record<string, string[]> | null {
+    try {
+      const raw = localStorage.getItem(BASELINE_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw) as Record<string, string[]>;
     } catch {
       return null;
     }
   }
 
-  async exportAll(): Promise<Record<string, unknown>> {
-    const db = await this.open();
-    const out: Record<string, unknown> = {
-      db: DB_NAME,
-      version: DB_VERSION,
-      exportedAt: new Date().toISOString(),
-    };
-    for (const name of STORES) {
-      out[name] = await new Promise<unknown[]>((resolve) => {
-        const tx = db.transaction(name, 'readonly');
-        const req = tx.objectStore(name).getAll();
-        req.onsuccess = () => resolve(req.result || []);
-        req.onerror = () => resolve([]);
-      });
+  saveBaseline(baseline: Record<string, string[]>): void {
+    try {
+      localStorage.setItem(BASELINE_KEY, JSON.stringify(baseline));
+    } catch {
+      // Ignore quota errors.
     }
-    return out;
-  }
-
-  async getRawCount(): Promise<number> {
-    return this.rawCount;
   }
 }

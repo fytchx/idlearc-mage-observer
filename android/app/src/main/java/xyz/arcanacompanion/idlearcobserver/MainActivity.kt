@@ -24,6 +24,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var bridge: ObserverBridge
+    private lateinit var assetInterceptor: LocalAssetInterceptor
     private lateinit var statusDot: View
     private lateinit var statusText: TextView
     private lateinit var btnMonitor: TextView
@@ -61,7 +62,7 @@ class MainActivity : AppCompatActivity() {
             WindowInsetsCompat.CONSUMED
         }
 
-        WebViewConfigurator.configure(this, webView)
+        assetInterceptor = WebViewConfigurator.configure(this, webView)
 
         bridge = ObserverBridge(this, webView) { monitoring, events, shapes, lastNote ->
             applyStatus(monitoring, events, shapes, lastNote)
@@ -91,7 +92,10 @@ class MainActivity : AppCompatActivity() {
                 AlertDialog.Builder(this@MainActivity)
                     .setTitle("Exit AetherLens?")
                     .setMessage("Export first if you have unsaved capture data.")
-                    .setPositiveButton("Exit") { _, _ -> finish() }
+                    .setPositiveButton("Exit") { _, _ ->
+                        MonitorForegroundService.stop(this@MainActivity)
+                        finish()
+                    }
                     .setNegativeButton("Stay", null)
                     .show()
             }
@@ -125,7 +129,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyStatus(monitoring: Boolean, events: Int, shapes: Int, lastNote: String) {
+        val wasMonitoring = isMonitoring
         isMonitoring = monitoring
+        if (monitoring && !wasMonitoring) {
+            MonitorForegroundService.start(this)
+        } else if (!monitoring && wasMonitoring) {
+            MonitorForegroundService.stop(this)
+        }
+
         if (monitoring) {
             setDotColor("#34d399")
             statusText.text = when {
@@ -141,6 +152,7 @@ class MainActivity : AppCompatActivity() {
             statusText.text = when {
                 lastNote.isNotBlank() -> lastNote
                 events > 0 -> "READY · $events"
+                assetInterceptor.assetCount() > 0 -> "READY · ${assetInterceptor.assetCount()}img"
                 else -> "READY"
             }
             btnMonitor.text = "Monitor"
@@ -172,10 +184,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        assetInterceptor.reindex()
         webView.onResume()
     }
 
     override fun onDestroy() {
+        MonitorForegroundService.stop(this)
         CookieManager.getInstance().flush()
         webView.destroy()
         super.onDestroy()

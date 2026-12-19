@@ -5,6 +5,7 @@ import android.content.Context
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -15,7 +16,8 @@ object WebViewConfigurator {
     private val ALLOWED_ORIGINS = setOf("https://idlearc.com", "https://*.idlearc.com")
 
     @SuppressLint("SetJavaScriptEnabled")
-    fun configure(context: Context, webView: WebView) {
+    fun configure(context: Context, webView: WebView): LocalAssetInterceptor {
+        val assetInterceptor = LocalAssetInterceptor(context)
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
         webView.settings.apply {
@@ -38,6 +40,13 @@ object WebViewConfigurator {
         }
 
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest
+            ): WebResourceResponse? {
+                return assetInterceptor.intercept(request) ?: super.shouldInterceptRequest(view, request)
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
                 val host = uri.host?.lowercase() ?: return false
@@ -60,5 +69,7 @@ object WebViewConfigurator {
                 WebViewCompat.addDocumentStartJavaScript(webView, script, ALLOWED_ORIGINS)
             }
         }
+
+        return assetInterceptor
     }
 }

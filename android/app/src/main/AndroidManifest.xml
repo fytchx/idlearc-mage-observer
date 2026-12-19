@@ -6,7 +6,9 @@
     <application
         android:allowBackup="false"
         android:hardwareAccelerated="true"
-        android:label="IdleArc Observer"
+        android:icon="@mipmap/ic_launcher"
+        android:label="AetherLens"
+        android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.IdleArcObserver">
 

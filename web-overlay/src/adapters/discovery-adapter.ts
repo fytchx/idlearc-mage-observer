@@ -182,7 +182,7 @@ export class DiscoveryAdapter implements SchemaAdapter {
     const shapes = this.getShapes();
 
     const lines: string[] = [
-      '# IdleArc Season 3 — Discovery Capture Handoff',
+      '# AetherLens — Session Capture Handoff',
       `- **Exported:** ${new Date(meta.stoppedAt).toISOString()}`,
       `- **Duration:** ${durationSec}s`,
       `- **Total Events:** ${this.totalEvents}`,
@@ -225,7 +225,7 @@ export class DiscoveryAdapter implements SchemaAdapter {
       const block = `\n### ${label}\n\`${s.endpoint}\`\n\`\`\`json\n${sampleJson}\n\`\`\`\n`;
       if (currentLen + block.length > budget) {
         shapeBlocks.push(
-          `\n*(${shapes.length - shapeBlocks.length} additional lower-frequency shapes omitted to fit clipboard; full dump saved to Download/IdleArcObserver/)*\n`
+          `\n*(${shapes.length - shapeBlocks.length} additional lower-frequency shapes omitted to fit clipboard; full dump saved to Download/AetherLens/)*\n`
         );
         break;
       }

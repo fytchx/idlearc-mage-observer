@@ -58,13 +58,13 @@ class ObserverBridge(
 
             "EXPORT_AND_COPY" -> {
                 val clipText = json.optString("clipboardText", "")
-                val filename = json.optString("filename", "idlearc-discovery.json")
+                val filename = json.optString("filename", "aetherlens-capture.json")
                 val mime = json.optString("mime", "application/json")
                 val content = json.optString("content", "{}")
                 val kb = ((clipText.toByteArray(Charsets.UTF_8).size + 1023) / 1024).coerceAtLeast(1)
 
                 activity.runOnUiThread {
-                    val copied = if (clipText.isNotBlank()) copyText("IdleArc Discovery Handoff", clipText) else false
+                    val copied = if (clipText.isNotBlank()) copyText("AetherLens Capture", clipText) else false
                     val saved = ExportManager.saveExport(activity, filename, mime, content)
 
                     val status = when {
@@ -111,7 +111,7 @@ class ObserverBridge(
             }
 
             "SAVE_EXPORT" -> {
-                val filename = json.optString("filename", "idlearc-export.json")
+                val filename = json.optString("filename", "aetherlens-export.json")
                 val mime = json.optString("mime", "application/json")
                 val content = json.optString("content", "{}")
                 val res = ExportManager.saveExport(activity, filename, mime, content)

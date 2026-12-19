@@ -1,6 +1,7 @@
 package xyz.arcanacompanion.idlearcobserver
 
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -50,7 +51,6 @@ class MainActivity : AppCompatActivity() {
         btnMonitor = findViewById(R.id.btn_monitor)
         btnScreen = findViewById(R.id.btn_screen)
 
-        // Keep WebView strictly inside safe system-bar / cutout / IME bounds
         WindowCompat.setDecorFitsSystemWindows(window, true)
         WindowInsetsControllerCompat(window, root).apply {
             isAppearanceLightStatusBars = false
@@ -67,6 +67,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         WebViewConfigurator.configure(this, webView)
+        WebViewConfigurator.refreshOverlayAsync(this)
         bridge = ObserverBridge(this, webView)
         bridge.attach()
 
@@ -83,12 +84,12 @@ class MainActivity : AppCompatActivity() {
             keepScreenOn = !keepScreenOn
             if (keepScreenOn) {
                 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                btnScreen.setTextColor(Color.parseColor("#6ee7b7"))
-                btnScreen.setBackgroundColor(Color.parseColor("#162825"))
+                btnScreen.setTextColor(Color.parseColor("#a7f3d0"))
+                btnScreen.setBackgroundResource(R.drawable.btn_bg_emerald)
             } else {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 btnScreen.setTextColor(Color.parseColor("#a49cb8"))
-                btnScreen.setBackgroundColor(Color.parseColor("#1a142d"))
+                btnScreen.setBackgroundResource(R.drawable.btn_bg_dark)
             }
         }
         findViewById<View>(R.id.btn_reset).setOnClickListener {
@@ -98,8 +99,8 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 AlertDialog.Builder(this@MainActivity)
-                    .setTitle("Exit IdleArc Observer?")
-                    .setMessage("Make sure to tap Export first if you have unsaved monitoring data.")
+                    .setTitle("Exit AetherLens?")
+                    .setMessage("Export first if you have unsaved session data.")
                     .setPositiveButton("Exit") { _, _ -> finish() }
                     .setNegativeButton("Stay", null)
                     .show()
@@ -110,6 +111,15 @@ class MainActivity : AppCompatActivity() {
             webView.loadUrl("https://idlearc.com/app/")
         } else {
             webView.restoreState(savedInstanceState)
+        }
+    }
+
+    private fun setDotColor(hex: String) {
+        val bg = statusDot.background
+        if (bg is GradientDrawable) {
+            bg.setColor(Color.parseColor(hex))
+        } else {
+            statusDot.setBackgroundColor(Color.parseColor(hex))
         }
     }
 
@@ -126,21 +136,21 @@ class MainActivity : AppCompatActivity() {
             "(function(){var u=window.__idlearcMageObserverUI;return u&&u.getSummaryReport?u.getSummaryReport():'';})()"
         ) { raw ->
             val text = if (raw.isNullOrBlank() || raw == "null") {
-                "Observer not ready yet."
+                "Monitor not initialized yet."
             } else {
                 runCatching { JSONObject("{\"v\":$raw}").getString("v") }.getOrDefault(raw)
             }
             val tv = TextView(this).apply {
                 this.text = text
                 setTextColor(Color.parseColor("#eeeaf6"))
-                setBackgroundColor(Color.parseColor("#0d0a18"))
+                setBackgroundColor(Color.parseColor("#0c0918"))
                 textSize = 12f
                 setPadding(36, 28, 36, 28)
                 typeface = android.graphics.Typeface.MONOSPACE
             }
             val scroll = ScrollView(this).apply { addView(tv) }
             AlertDialog.Builder(this)
-                .setTitle("Live 6-Axis Diffs & High-Water Marks")
+                .setTitle("AetherLens · Live Telemetry")
                 .setView(scroll)
                 .setPositiveButton("Close", null)
                 .show()
@@ -152,8 +162,8 @@ class MainActivity : AppCompatActivity() {
             "(function(){var u=window.__idlearcMageObserverUI;return u&&u.getState?JSON.stringify(u.getState()):'';})()"
         ) { raw ->
             if (raw.isNullOrBlank() || raw == "null" || raw == "\"\"") {
-                statusDot.setBackgroundColor(Color.parseColor("#6e6684"))
-                statusText.text = "IDLE"
+                setDotColor("#6e6684")
+                statusText.text = "READY"
                 return@evaluateJavascript
             }
             runCatching {
@@ -169,21 +179,21 @@ class MainActivity : AppCompatActivity() {
                 val lastNote = s.optString("lastNote", "")
 
                 if (monitoring) {
-                    statusDot.setBackgroundColor(Color.parseColor("#34d399"))
-                    statusText.text = "REC · $events ev" + if (diffs > 0) " · $diffs Δ" else ""
+                    setDotColor("#34d399")
+                    statusText.text = "REC · $events" + if (diffs > 0) " · $diffs Δ" else ""
                     btnMonitor.text = "Stop"
-                    btnMonitor.setBackgroundColor(Color.parseColor("#4a1d2a"))
+                    btnMonitor.setBackgroundResource(R.drawable.btn_bg_crimson)
                     btnMonitor.setTextColor(Color.parseColor("#fecaca"))
                 } else {
-                    statusDot.setBackgroundColor(if (lastNote.startsWith("COPIED")) Color.parseColor("#34d399") else Color.parseColor("#6e6684"))
+                    setDotColor(if (lastNote.startsWith("COPIED")) "#34d399" else "#8b5cf6")
                     statusText.text = when {
                         lastNote.isNotBlank() -> lastNote
-                        events > 0 -> "READY · $events ev"
-                        else -> "IDLE"
+                        events > 0 -> "READY · $events"
+                        else -> "READY"
                     }
                     btnMonitor.text = "Monitor"
-                    btnMonitor.setBackgroundColor(Color.parseColor("#2a1c4d"))
-                    btnMonitor.setTextColor(Color.parseColor("#eeeaf6"))
+                    btnMonitor.setBackgroundResource(R.drawable.btn_bg_violet)
+                    btnMonitor.setTextColor(Color.parseColor("#f5f3ff"))
                 }
             }
         }

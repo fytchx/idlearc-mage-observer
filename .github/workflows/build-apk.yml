@@ -1,4 +1,4 @@
-name: Build IdleArc Mage Observer APK
+name: Build AetherLens APK
 
 on:
   push:
@@ -58,6 +58,6 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v6
         with:
-          name: idlearc-mage-observer-apk
+          name: aetherlens-apk
           path: android/app/build/outputs/apk/**/*.apk
           retention-days: 30

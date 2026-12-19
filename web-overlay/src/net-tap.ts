@@ -5,12 +5,13 @@ const STATIC_EXT_RE =
   /\.(wasm|js|css|png|jpe?g|webp|gif|svg|woff2?|ttf|mp3|ogg|map)(\?|$)/i;
 const SKIP_HOST_RE =
   /(gstatic\.com|googleapis\.com|google-analytics|googletagmanager|fonts\.)/i;
+const SKIP_PATH_RE = /\/api\/(chat\/|guilds\/\d+\/chat|raids\/\d+\/chat)/i;
 const CONTENT_TYPE_RE = /(json|text|octet-stream|msgpack|protobuf)/i;
 
 function shouldSkipUrl(rawUrl: string): boolean {
   if (!rawUrl) return true;
   if (STATIC_EXT_RE.test(rawUrl)) return true;
-  if (SKIP_HOST_RE.test(rawUrl)) return true;
+  if (SKIP_HOST_RE.test(rawUrl) || SKIP_PATH_RE.test(rawUrl)) return true;
   return false;
 }
 

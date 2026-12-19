@@ -17,13 +17,21 @@ function asObj(v: unknown): Record<string, any> | null {
 }
 
 const MUTATION_RE =
-  /\/api\/(equip-item|crafting\/select-affix|crafting\/reroll-single-affix|forge\/upgrade-|equip-pet|pet-growth\/[^/]+\/evolve|pet-growth\/drafts\/[^/]+\/choose|sell-pet|runes\/[^/]+\/(place|unplace)|runes\/grid\/empty|runes\/bulk-upgrade|constellations\/apply|character\/combat-stance|combat\/tick\/select-monsters|combat\/tick\/lock-monster)/i;
+  /\/api\/(equip-item|crafting\/(select-affix|reroll-single-affix|reforge|change-affix)|forge\/upgrade-|equip-pet|pet-growth\/[^/]+\/evolve|pet-growth\/drafts\/[^/]+\/choose|sell-pet|runes\/[^/]+\/(place|unplace)|runes\/grid\/empty|runes\/bulk-upgrade|runes\/words\/lock|constellations\/apply|character\/combat-stance|characters\/skills\/apply|skill-tree\/preset\/[^/]+\/load|talismans\/[^/]+\/(equip-empty|infuse)|materials\/transmute|combat\/tick\/select-monsters|combat\/tick\/lock-monster)/i;
 
 function labelForMutation(src: string, data: Record<string, any>): string {
   const item = asObj(data.item);
   if (src.includes('/equip-item')) return `Equipped ${item?.name || 'item'}`;
   if (src.includes('/crafting/select-affix')) return `Affix: ${item?.name || 'item'}`;
   if (src.includes('/crafting/reroll-single-affix')) return `Rerolled ${data.reroll_result?.affix_name || 'affix'}`;
+  if (src.includes('/crafting/reforge')) return `Reforged ${item?.name || 'item'}`;
+  if (src.includes('/crafting/change-affix')) return `Changed affix: ${data.change_result?.affix_name || 'affix'}`;
+  if (src.includes('/characters/skills/apply')) return 'Updated Class Skills';
+  if (src.includes('/skill-tree/preset/')) return 'Loaded Skill Preset';
+  if (src.includes('/talismans/') && src.includes('/infuse')) return `Infused ${asObj(data.talisman)?.name || 'Talisman'}`;
+  if (src.includes('/talismans/') && src.includes('/equip-empty')) return `Equipped ${asObj(data.talisman)?.name || 'Talisman'}`;
+  if (src.includes('/materials/transmute')) return 'Transmuted Materials';
+  if (src.includes('/runes/words/lock')) return 'Locked Runeword';
   if (src.includes('/forge/upgrade-')) {
     const track = asObj(data.track)?.track || src.split('/').pop() || 'slot';
     const msg = typeof data.message === 'string' ? data.message : 'upgraded';
@@ -53,6 +61,7 @@ export class S3LiveAdapter implements SchemaAdapter {
   snapshot: CurrentBuildSnapshot | null = null;
   forgeTracks: ForgeTrackOption[] = [];
   attackSamples: ObservedAttackSample[] = [];
+  private sessionBase: { t: number; exp: number; gold: number } | null = null;
   private cb?: SnapshotUpdateCallback;
 
   constructor(cb?: SnapshotUpdateCallback) {
@@ -210,6 +219,21 @@ export class S3LiveAdapter implements SchemaAdapter {
         if (Number.isFinite(xph) && xph > 0) s.sessionXpPerHour = xph;
         const gph = num(ss.gold_per_hour ?? ss.goldPerHour, NaN);
         if (Number.isFinite(gph) && gph > 0) s.sessionGoldPerHour = gph;
+        const totExp = num(ss.total_exp_earned, NaN);
+        const totGold = num(ss.total_gold_earned, NaN);
+        if (Number.isFinite(totExp) && Number.isFinite(totGold)) {
+          if (!this.sessionBase) {
+            this.sessionBase = { t: event.t, exp: totExp, gold: totGold };
+          } else {
+            const elapsedHours = (event.t - this.sessionBase.t) / 3_600_000;
+            if (elapsedHours >= 10 / 3600) {
+              const dExp = totExp - this.sessionBase.exp;
+              const dGold = totGold - this.sessionBase.gold;
+              if (dExp >= 0) s.sessionXpPerHour = dExp / elapsedHours;
+              if (dGold >= 0) s.sessionGoldPerHour = dGold / elapsedHours;
+            }
+          }
+        }
       }
 
       const packSize = num(asObj(data.pack)?.size, 1);
@@ -362,5 +386,6 @@ export class S3LiveAdapter implements SchemaAdapter {
     this.snapshot = null;
     this.forgeTracks = [];
     this.attackSamples = [];
+    this.sessionBase = null;
   }
 }

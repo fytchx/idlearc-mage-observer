@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -39,7 +42,7 @@ jobs:
         with:
           gradle-version: '9.4.1'
 
-      - name: Prepare release signing key
+      - name: Build APK (signed release if secrets exist, otherwise debug)
         working-directory: android
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -48,28 +51,30 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          : "${ANDROID_KEYSTORE_BASE64:?Add the ANDROID_KEYSTORE_BASE64 repository secret}"
-          : "${KEYSTORE_PASSWORD:?Add the KEYSTORE_PASSWORD repository secret}"
-          : "${KEY_PASSWORD:?Add the KEY_PASSWORD repository secret}"
-          : "${ANDROID_KEY_ALIAS:?Add the ANDROID_KEY_ALIAS repository variable}"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/aetherlens-release.jks"
-
-      - name: Build signed release APK
-        working-directory: android
-        env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/aetherlens-release.jks
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS }}
-        run: gradle assembleRelease --no-daemon -PappVersionCode="$GITHUB_RUN_NUMBER"
-
-      - name: Remove release signing key
-        if: always()
-        run: rm -f "$RUNNER_TEMP/aetherlens-release.jks"
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ] && [ -n "${KEY_PASSWORD:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/aetherlens-release.jks"
+            ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/aetherlens-release.jks" \
+              gradle assembleRelease --no-daemon -PappVersionCode="$GITHUB_RUN_NUMBER"
+            rm -f "$RUNNER_TEMP/aetherlens-release.jks"
+            cp app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/aetherlens.apk"
+          else
+            echo "Signing secrets not configured — building debug APK"
+            gradle assembleDebug --no-daemon -PappVersionCode="$GITHUB_RUN_NUMBER"
+            cp app/build/outputs/apk/debug/*.apk "$RUNNER_TEMP/aetherlens.apk"
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v6
         with:
-          name: aetherlens-release-apk
-          path: android/app/build/outputs/apk/release/*.apk
+          name: aetherlens-apk
+          path: ${{ runner.temp }}/aetherlens.apk
           retention-days: 30
+
+      - name: Publish direct APK to GitHub Releases (latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: AetherLens Latest
+          body: "Automated build #${{ github.run_number }} (${{ github.sha }}). Direct download: aetherlens.apk"
+          files: ${{ runner.temp }}/aetherlens.apk
+          make_latest: "true"

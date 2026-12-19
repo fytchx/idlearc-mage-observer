@@ -69,6 +69,20 @@ function boot(): void {
   let highWaterMarks: HighWaterMarks = emptyHighWaterMarks();
   let startedAt: number | null = null;
   let lastNote = '';
+  let lastPushCount = 0;
+
+  const pushStatus = (force = false) => {
+    const count = discovery.totalEvents;
+    if (!force && count - lastPushCount < 10) return;
+    lastPushCount = count;
+    postNative({
+      type: 'STATUS_UPDATE',
+      monitoring: !netTap.isPaused(),
+      events: count,
+      diffs: recentDiffs.length,
+      lastNote,
+    });
+  };
 
   void storage.loadHighWaterMarks().then((loaded) => {
     if (loaded) highWaterMarks = loaded;
@@ -117,6 +131,7 @@ function boot(): void {
         : diff.toastLine;
       lastNote = toastText.slice(0, 40);
       postNative({ type: 'TOAST', text: toastText });
+      pushStatus(true);
     },
   });
 
@@ -125,6 +140,7 @@ function boot(): void {
     (ev) => {
       discovery.ingest(ev);
       s3Live.ingest(ev);
+      pushStatus(false);
     },
     { startPaused: true }
   );
@@ -135,9 +151,11 @@ function boot(): void {
       netTap.setPaused(false);
       lastNote = '';
       postNative({ type: 'TOAST', text: 'Monitor started' });
+      pushStatus(true);
     } else {
       netTap.setPaused(true);
       postNative({ type: 'TOAST', text: `Paused (${discovery.totalEvents} events)` });
+      pushStatus(true);
     }
   };
 
@@ -180,6 +198,7 @@ function boot(): void {
       lastNote = ok ? `COPIED ${Math.max(1, Math.round(clipboardText.length / 1024))}KB` : 'COPY FAIL';
     } else {
       lastNote = `COPIED ${Math.max(1, Math.round(clipboardText.length / 1024))}KB`;
+      pushStatus(true);
     }
   };
 
@@ -258,6 +277,7 @@ function boot(): void {
     startedAt = null;
     lastNote = '';
     postNative({ type: 'TOAST', text: 'Monitor buffer cleared' });
+    pushStatus(true);
   };
 
   window.__idlearcMageObserverUI = {

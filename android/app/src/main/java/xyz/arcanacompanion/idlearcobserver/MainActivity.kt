@@ -3,8 +3,6 @@ package xyz.arcanacompanion.idlearcobserver
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.View
 import android.view.WindowManager
 import android.webkit.CookieManager
@@ -27,18 +25,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
     private lateinit var btnMonitor: TextView
     private lateinit var btnScreen: TextView
-
-    private val handler = Handler(Looper.getMainLooper())
     private var keepScreenOn = false
-    private var active = false
-
-    private val statusPoller = object : Runnable {
-        override fun run() {
-            if (!active) return
-            pollObserverStatus()
-            handler.postDelayed(this, 1000L)
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,18 +55,16 @@ class MainActivity : AppCompatActivity() {
 
         WebViewConfigurator.configure(this, webView)
         WebViewConfigurator.refreshOverlayAsync(this)
-        bridge = ObserverBridge(this, webView)
+
+        // Event-driven UI updates (zero 1-second JS polling overhead!)
+        bridge = ObserverBridge(this, webView) { monitoring, events, diffs, lastNote ->
+            applyStatus(monitoring, events, diffs, lastNote)
+        }
         bridge.attach()
 
-        btnMonitor.setOnClickListener {
-            evalUi("toggleMonitor") { pollObserverStatus() }
-        }
-        findViewById<View>(R.id.btn_diffs).setOnClickListener {
-            showDiffsDialog()
-        }
-        findViewById<View>(R.id.btn_export).setOnClickListener {
-            evalUi("exportAndCopy") { pollObserverStatus() }
-        }
+        btnMonitor.setOnClickListener { evalUi("toggleMonitor") }
+        findViewById<View>(R.id.btn_diffs).setOnClickListener { showDiffsDialog() }
+        findViewById<View>(R.id.btn_export).setOnClickListener { evalUi("exportAndCopy") }
         btnScreen.setOnClickListener {
             keepScreenOn = !keepScreenOn
             if (keepScreenOn) {
@@ -92,9 +77,7 @@ class MainActivity : AppCompatActivity() {
                 btnScreen.setBackgroundResource(R.drawable.btn_bg_dark)
             }
         }
-        findViewById<View>(R.id.btn_reset).setOnClickListener {
-            evalUi("resetSession") { pollObserverStatus() }
-        }
+        findViewById<View>(R.id.btn_reset).setOnClickListener { evalUi("resetSession") }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -123,12 +106,31 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun evalUi(method: String, after: (() -> Unit)? = null) {
-        webView.evaluateJavascript(
-            "(function(){var u=window.__idlearcMageObserverUI;if(u&&u.$method){u.$method();return true;}return false;})()"
-        ) {
-            after?.invoke()
+    private fun applyStatus(monitoring: Boolean, events: Int, diffs: Int, lastNote: String) {
+        if (monitoring) {
+            setDotColor("#34d399")
+            statusText.text = "REC · $events" + if (diffs > 0) " · $diffs Δ" else ""
+            btnMonitor.text = "Stop"
+            btnMonitor.setBackgroundResource(R.drawable.btn_bg_crimson)
+            btnMonitor.setTextColor(Color.parseColor("#fecaca"))
+        } else {
+            setDotColor(if (lastNote.startsWith("COPIED")) "#34d399" else "#8b5cf6")
+            statusText.text = when {
+                lastNote.isNotBlank() -> lastNote
+                events > 0 -> "READY · $events"
+                else -> "READY"
+            }
+            btnMonitor.text = "Monitor"
+            btnMonitor.setBackgroundResource(R.drawable.btn_bg_violet)
+            btnMonitor.setTextColor(Color.parseColor("#f5f3ff"))
         }
+    }
+
+    private fun evalUi(method: String) {
+        webView.evaluateJavascript(
+            "(function(){var u=window.__idlearcMageObserverUI;if(u&&u.$method){u.$method();return true;}return false;})()",
+            null
+        )
     }
 
     private fun showDiffsDialog() {
@@ -157,56 +159,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun pollObserverStatus() {
-        webView.evaluateJavascript(
-            "(function(){var u=window.__idlearcMageObserverUI;return u&&u.getState?JSON.stringify(u.getState()):'';})()"
-        ) { raw ->
-            if (raw.isNullOrBlank() || raw == "null" || raw == "\"\"") {
-                setDotColor("#6e6684")
-                statusText.text = "READY"
-                return@evaluateJavascript
-            }
-            runCatching {
-                val unquoted = if (raw.startsWith("\"") && raw.endsWith("\"")) {
-                    JSONObject("{\"v\":$raw}").getString("v")
-                } else {
-                    raw
-                }
-                val s = JSONObject(unquoted)
-                val monitoring = s.optBoolean("monitoring", false)
-                val events = s.optInt("events", 0)
-                val diffs = s.optInt("diffs", 0)
-                val lastNote = s.optString("lastNote", "")
-
-                if (monitoring) {
-                    setDotColor("#34d399")
-                    statusText.text = "REC · $events" + if (diffs > 0) " · $diffs Δ" else ""
-                    btnMonitor.text = "Stop"
-                    btnMonitor.setBackgroundResource(R.drawable.btn_bg_crimson)
-                    btnMonitor.setTextColor(Color.parseColor("#fecaca"))
-                } else {
-                    setDotColor(if (lastNote.startsWith("COPIED")) "#34d399" else "#8b5cf6")
-                    statusText.text = when {
-                        lastNote.isNotBlank() -> lastNote
-                        events > 0 -> "READY · $events"
-                        else -> "READY"
-                    }
-                    btnMonitor.text = "Monitor"
-                    btnMonitor.setBackgroundResource(R.drawable.btn_bg_violet)
-                    btnMonitor.setTextColor(Color.parseColor("#f5f3ff"))
-                }
-            }
-        }
-    }
-
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         webView.saveState(outState)
     }
 
     override fun onPause() {
-        active = false
-        handler.removeCallbacks(statusPoller)
         super.onPause()
         CookieManager.getInstance().flush()
         webView.onPause()
@@ -215,13 +173,9 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         webView.onResume()
-        active = true
-        handler.post(statusPoller)
     }
 
     override fun onDestroy() {
-        active = false
-        handler.removeCallbacks(statusPoller)
         CookieManager.getInstance().flush()
         webView.destroy()
         super.onDestroy()

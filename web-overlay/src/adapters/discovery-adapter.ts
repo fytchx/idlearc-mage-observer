@@ -1,5 +1,5 @@
 import type { NormalizedEvent, RawTelemetryEvent, SchemaAdapter } from './adapter.interface';
-import { normalizeEndpoint, sanitize } from '../sanitize';
+import { normalizeEndpoint } from '../sanitize';
 
 export interface EndpointSummary {
   key: string;
@@ -109,7 +109,7 @@ export class DiscoveryAdapter implements SchemaAdapter {
       entry.payloadTypes.push(event.payloadType);
     }
 
-    const sanitizedData = sanitize(event.data);
+    const sanitizedData = event.data;
     let topKeys: string[] = [];
     if (sanitizedData && typeof sanitizedData === 'object' && !Array.isArray(sanitizedData)) {
       topKeys = Object.keys(sanitizedData as Record<string, unknown>);
@@ -139,7 +139,7 @@ export class DiscoveryAdapter implements SchemaAdapter {
         topKeys: topKeys.slice(0, MAX_TOP_KEYS),
         count: 0,
         sampleBytes: event.bytes,
-        sample: compactValue(sanitizedData),
+        sample: sanitizedData,
       };
       this.shapes.set(sig, shape);
     }
@@ -221,7 +221,7 @@ export class DiscoveryAdapter implements SchemaAdapter {
 
     for (const s of shapes) {
       const label = [s.kind, s.eventTag || 'no-tag', `${s.count}x`, `${s.sampleBytes}B`].join(' · ');
-      const sampleJson = JSON.stringify(s.sample);
+      const sampleJson = JSON.stringify(compactValue(s.sample));
       const block = `\n### ${label}\n\`${s.endpoint}\`\n\`\`\`json\n${sampleJson}\n\`\`\`\n`;
       if (currentLen + block.length > budget) {
         shapeBlocks.push(

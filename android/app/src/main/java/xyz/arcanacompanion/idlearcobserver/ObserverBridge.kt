@@ -16,6 +16,7 @@ import org.json.JSONObject
 class ObserverBridge(
     private val activity: Activity,
     private val webView: WebView,
+    private val onStatusUpdate: ((monitoring: Boolean, events: Int, diffs: Int, lastNote: String) -> Unit)? = null,
 ) {
     private val allowedOrigins = setOf("https://idlearc.com", "https://*.idlearc.com")
 
@@ -51,6 +52,16 @@ class ObserverBridge(
     private fun handleMessage(raw: String, replyProxy: JavaScriptReplyProxy) {
         val json = runCatching { JSONObject(raw) }.getOrNull() ?: return
         when (json.optString("type")) {
+            "STATUS_UPDATE" -> {
+                val monitoring = json.optBoolean("monitoring", false)
+                val events = json.optInt("events", 0)
+                val diffs = json.optInt("diffs", 0)
+                val lastNote = json.optString("lastNote", "")
+                activity.runOnUiThread {
+                    onStatusUpdate?.invoke(monitoring, events, diffs, lastNote)
+                }
+            }
+
             "TOAST" -> {
                 val text = json.optString("text", "")
                 if (text.isNotBlank()) toast(text)
@@ -86,7 +97,7 @@ class ObserverBridge(
                 val wvVersion = WebViewCompat.getCurrentWebViewPackage(activity)?.versionName ?: "unknown"
                 val reply = JSONObject()
                     .put("type", "HEALTH_ACK")
-                    .put("version", "0.2.0-s3")
+                    .put("version", "0.3.0-perf")
                     .put("androidApi", Build.VERSION.SDK_INT)
                     .put("webViewVersion", wvVersion)
                 replyProxy.postMessage(reply.toString())
